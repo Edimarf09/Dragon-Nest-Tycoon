@@ -1,0 +1,24 @@
+Copyright (c) 2026 Édimo Augusto (GitHub: @Edimarf09). All rights reserved.
+
+This repository is made publicly visible for portfolio and evaluation purposes only.
+Viewing the source code on GitHub does not grant any license to it.
+
+Without prior written permission from the copyright holder, you may NOT:
+  - copy, reproduce or redistribute this code, in whole or in part;
+  - modify it or create derivative works from it;
+  - use it, or any game built from it, in any project, commercial or not;
+  - publish this game, or a copy of it, on Roblox or any other platform.
+
+Permission to use the code may be requested by contacting the copyright holder
+(open an issue on this repository or reach @Edimarf09 on GitHub). Any permission
+is granted case by case and only in writing.
+
+Contributions: pull requests are welcome and will be reviewed. By submitting a
+pull request you grant the copyright holder a perpetual, irrevocable, royalty-free
+right to use, modify and distribute your contribution as part of this project.
+
+Third-party components keep their own licenses and are not covered by this notice:
+  - ProfileStore (src/server/Packages/ProfileStore.luau), by loleris,
+    Apache License 2.0, see LICENSES/ProfileStore-Apache-2.0.txt.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
