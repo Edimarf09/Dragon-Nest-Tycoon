@@ -3,7 +3,7 @@
 -- Game passes NÃO ficam aqui (consulta o MarketplaceService).
 -- Mudou o formato? Sobe o version e migra no DataService.
 return {
-	version = 1,
+	version = 2,
 
 	gold = 0,
 	xp = 0,
@@ -16,7 +16,9 @@ return {
 	-- ilha
 	incubators = {}, -- ["1"] = { eggUid = "...", readyAt = timestamp } (chave STRING: o ProfileStore não aceita array com buracos)
 	breeding = nil, -- { parentA = uid, parentB = uid, readyAt = timestamp } ou nil
-	buildings = {}, -- [buildingId] = nível
+	buildings = {}, -- [nome da placa] = { id = "fireNest", level = 1 }  (ex.: Altar1, Breeding2)
+	unlocked = {}, -- [nome da placa] = true: placas COMPRADAS (as grátis do começo não entram)
+	builtOnce = {}, -- [buildingId] = true: já construiu esse tipo (as próximas dão só 10% do XP)
 	nestLevel = 1,
 	nestSpecies = {}, -- espécies que o ninho gera como tropa (máx. 3, ver sinergia)
 	plotMobs = { unlockedTier = 1, activeTier = 1 },
@@ -26,7 +28,7 @@ return {
 	settings = { master = 1, music = 0.8, sfx = 1, graphics = "auto" },
 
 	-- retorno
-	lastOnline = 0, -- pra calcular o ouro offline
+	lastOnline = 0,
 	daily = { streak = 0, lastClaim = 0 },
 
 	-- segurança: compras já entregues (ProcessReceipt idempotente)

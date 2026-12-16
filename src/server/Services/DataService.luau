@@ -11,7 +11,15 @@ local loadedCallbacks = {}
 
 -- Migrações: quando o formato do SaveTemplate mudar, sobe o version e adiciona um passo aqui.
 local migrations = {
-	-- [1] = function(data) ... data.version = 2 end,
+	-- v1 → v2: placas viraram por tipo (Altar1.., Breeding1..) e cada tipo libera as suas
+	[1] = function(data)
+		local old = data.buildings or {}
+		data.buildings = {}
+		for key, b in old do
+			data.buildings["Altar" .. key] = b
+		end
+		data.version = 2
+	end,
 }
 
 local function format(data)
@@ -35,6 +43,9 @@ local function makeLeaderstats(player: Player)
 	gold.Value = PlayerData.Get(player, "gold")
 	gold.Parent = folder
 	folder.Parent = player
+	-- espelho só-leitura pro client (HUD): o servidor escreve, o client só lê
+	player:SetAttribute("Gold", PlayerData.Get(player, "gold"))
+	player:SetAttribute("Xp", PlayerData.Get(player, "xp"))
 end
 
 local function onPlayerAdded(player: Player)
@@ -78,6 +89,9 @@ function M.Init(_all)
 		if path == "gold" then
 			local stat = player:FindFirstChild("leaderstats") and player.leaderstats:FindFirstChild("Gold")
 			if stat then stat.Value = value end
+			player:SetAttribute("Gold", value)
+		elseif path == "xp" then
+			player:SetAttribute("Xp", value)
 		end
 	end)
 end

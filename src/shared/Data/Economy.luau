@@ -31,5 +31,4 @@ return {
 	treasureMobCount = 4,
 
 	-- ilha
-	offlineGoldCapHours = 8,
 }

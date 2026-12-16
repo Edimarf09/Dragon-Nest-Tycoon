@@ -1,0 +1,129 @@
+-- Construções nas placas do plot (PlotTemplate.Slots: Altar1.., Breeding1..; atributo Kind = tipo).
+-- Cada placa vira um objeto da classe do seu tipo (AltarSlot, BreedingSlot), filhas de Slot.
+-- Catálogo/preços: Shared.Data.Buildings. Visual: ServerStorage.Buildings.<id> (editor).
+-- Remote Build(action, slotName, id): "build" | "demolish" | "unlock". O servidor valida tudo.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Buildings = require(ReplicatedStorage.Shared.Data.Buildings)
+local PlayerData = require(script.Parent.Parent.Data.PlayerData)
+local Classes = script.Parent.Parent.Classes
+
+local SLOT_CLASS = { -- atributo Kind da placa → classe
+	altar = require(Classes.AltarSlot),
+	breeding = require(Classes.BreedingSlot),
+}
+
+local M = {}
+local PlotService, EconomyService
+local slotsOf = {} -- [plot] = { [nome] = Slot }
+local busy = {} -- [Player] = true enquanto processa (sem clique duplo)
+
+-- grátis do começo (as N primeiras do tipo) ou comprada
+local function isUnlocked(player: Player, slot): boolean
+	return slot.order <= Buildings.kinds[slot.kind].start or PlayerData.Get(player, "unlocked." .. slot.name) == true
+end
+
+-- quantas placas desse tipo o player já comprou (define o preço da próxima)
+local function bought(player: Player, plot, kind: string): number
+	local n = 0
+	for _, slot in slotsOf[plot] do
+		if slot.kind == kind and PlayerData.Get(player, "unlocked." .. slot.name) then n += 1 end
+	end
+	return n
+end
+
+-- espelha o save do player no plot (ao pegar o plot)
+local function load(player: Player, plot)
+	local slots = {}
+	slotsOf[plot] = slots
+	local saved = PlayerData.Get(player, "buildings")
+	for _, part in plot.model.Slots:GetChildren() do
+		local class = SLOT_CLASS[part:GetAttribute("Kind")]
+		if not class then continue end
+		local slot = class.new(part, plot)
+		slots[slot.name] = slot
+		slot:setUnlocked(isUnlocked(player, slot))
+		local b = saved[slot.name]
+		slot:place(if b and slot:accepts(b.id) then b.id else nil)
+	end
+end
+
+local function clear(_player: Player, plot)
+	for _, slot in slotsOf[plot] or {} do
+		slot:place(nil)
+		slot:setUnlocked(nil)
+	end
+	slotsOf[plot] = nil
+end
+
+local actions = {}
+
+function actions.build(player, slot, id)
+	if not slot:accepts(id) then return false, "can't build that here" end
+	local def = Buildings.list[id]
+	if not isUnlocked(player, slot) then return false, "slot locked" end
+	if PlayerData.Get(player, "buildings." .. slot.name) then return false, "slot taken" end
+	if PlayerData.Get(player, "gold") < def.cost then return false, "not enough gold" end
+	PlayerData.Increment(player, "gold", -def.cost)
+	PlayerData.Set(player, "buildings." .. slot.name, { id = id, level = 1 })
+	-- XP cheio só na 1ª vez de cada tipo (demolir e reconstruir não vira fábrica de XP)
+	local first = not PlayerData.Get(player, "builtOnce." .. id)
+	PlayerData.Set(player, "builtOnce." .. id, true)
+	EconomyService.AddXp(player, if first then def.xp else math.floor(def.xp * Buildings.repeatXp))
+	slot:place(id)
+	return true
+end
+
+function actions.demolish(player, slot)
+	local b = PlayerData.Get(player, "buildings." .. slot.name)
+	if not b then return false, "nothing to demolish" end
+	PlayerData.Remove(player, "buildings." .. slot.name)
+	PlayerData.Increment(player, "gold", math.floor(Buildings.list[b.id].cost * Buildings.demolishRefund))
+	slot:place(nil)
+	return true
+end
+
+function actions.unlock(player, slot)
+	if isUnlocked(player, slot) then return false, "already unlocked" end
+	local cost = Buildings.kinds[slot.kind].costs[bought(player, slot.plot, slot.kind) + 1]
+	if not cost then return false, "no more slots" end
+	if PlayerData.Get(player, "gold") < cost then return false, "not enough gold" end
+	PlayerData.Increment(player, "gold", -cost)
+	PlayerData.Set(player, "unlocked." .. slot.name, true)
+	slot:setUnlocked(true)
+	return true
+end
+
+function M.Init(all)
+	PlotService = all.PlotService
+	EconomyService = all.EconomyService
+
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
+	remotes.Name = "Remotes"
+	remotes.Parent = ReplicatedStorage
+	local remote = Instance.new("RemoteFunction")
+	remote.Name = "Build"
+	remote.Parent = remotes
+	remote.OnServerInvoke = function(player, action, slotName, id)
+		-- nunca confiar no client: tipos, dono do plot, placa existente
+		if typeof(action) ~= "string" or not actions[action] or typeof(slotName) ~= "string" then return false, "bad request" end
+		if id ~= nil and typeof(id) ~= "string" then return false, "bad request" end
+		if busy[player] or not PlayerData.IsLoaded(player) then return false, "busy" end
+		local plot = PlotService.GetPlot(player)
+		local slot = plot and slotsOf[plot] and slotsOf[plot][slotName]
+		if not slot then return false, "invalid slot" end
+		busy[player] = true
+		local ok, err = actions[action](player, slot, id)
+		busy[player] = nil
+		return ok, err
+	end
+end
+
+function M.Start()
+	PlotService.OnClaimed(load)
+	PlotService.OnReleased(clear)
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		busy[player] = nil
+	end)
+end
+
+return M

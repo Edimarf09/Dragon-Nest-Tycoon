@@ -8,6 +8,15 @@ local M = {}
 local plots = {} -- [index] = Plot
 local plotOf = {} -- [Player] = Plot   (lado player → plot; o lado plot → player é plot.owner)
 local watched = {} -- [Player] = true  (já tem o respawn configurado)
+local claimedHooks, releasedHooks = {}, {}
+
+-- Avisos pra outros services (ex.: BuildService monta/limpa as construções do plot)
+function M.OnClaimed(fn: (Player, any) -> ())
+	table.insert(claimedHooks, fn)
+end
+function M.OnReleased(fn: (Player, any) -> ())
+	table.insert(releasedHooks, fn)
+end
 
 function M.GetPlots()
 	return plots
@@ -27,6 +36,7 @@ function M.Release(player: Player)
 	local plot = plotOf[player]
 	if not plot then return end
 	plotOf[player] = nil
+	for _, fn in releasedHooks do fn(player, plot) end
 	plot:release()
 end
 
@@ -51,6 +61,7 @@ function M.Claim(player: Player, index: number): (boolean, string?)
 	if plotOf[player] then return false, "you already have a plot" end
 	plotOf[player] = plot
 	plot:claim(player)
+	for _, fn in claimedHooks do fn(player, plot) end
 	watchDeaths(player)
 	player.ReplicationFocus = nil -- agora o streaming segue o personagem
 	player:LoadCharacterAsync()

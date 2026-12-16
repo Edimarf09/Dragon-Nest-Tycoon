@@ -13,6 +13,19 @@ Elements.chart = {
 	earth = { water = STRONG, air = WEAK },
 }
 
+Elements.colors = {
+	water = Color3.fromRGB(60, 140, 240),
+	fire = Color3.fromRGB(255, 100, 40),
+	air = Color3.fromRGB(220, 245, 255),
+	earth = Color3.fromRGB(150, 110, 60),
+	light = Color3.fromRGB(255, 245, 170),
+	dark = Color3.fromRGB(110, 60, 160),
+}
+
+function Elements.color(element: string?): Color3
+	return Elements.colors[element] or Color3.new(1, 1, 1)
+end
+
 -- Híbrido defende com os dois elementos: os multiplicadores se multiplicam.
 function Elements.multiplier(attack: string, defenders: { string }): number
 	local m = 1
