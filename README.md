@@ -59,6 +59,11 @@ src/
 - [ ] Monetization
 - [ ] Onboarding and analytics
 
+## 🙏 Credits
+
+- **ProfileStore** by loleris, used for saving (Apache 2.0)
+- **Realistic Sky** skybox by Xeksworld08 (Roblox Creator Store)
+
 ## 📜 License
 
 **Copyright © 2026 Édimo Augusto. All rights reserved.**
