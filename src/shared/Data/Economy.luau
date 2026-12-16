@@ -1,0 +1,31 @@
+-- DT: todas as regras numéricas decididas no design (ver Cofre → Design.md).
+return {
+	plotsPerServer = 8,
+	partyMax = 4,
+
+	-- bônus social
+	friendGoldBonus = 0.05, -- por amigo do Roblox na sala
+	partyGoldBonus = 0.01, -- por membro da party
+
+	-- ouro roubado dos mobs da frente do plot
+	invaderShareBase = 0.75, -- níveis parecidos: 75% invasor / 25% dono
+	invaderShareMin = 0.50, -- invasor muito mais alto → 50/50
+	invaderLevelGap = 50, -- diferença de nível que já chega no mínimo
+	repeatFarmWindow = 600, -- s: farmar o mesmo plot nessa janela reduz a parte dos dois
+
+	-- XP de mob de outro player
+	invaderXpShare = 0.75,
+	ownerXpShare = 0.25,
+
+	-- tropas
+	focusDuration = 60, -- s
+	focusCooldown = 300, -- s
+	newbieProtection = 1200, -- s (cai se o novato focar alguém)
+
+	-- bosses
+	worldBossInterval = { 900, 1200 }, -- s (15–20 min)
+	miniBossRespawn = { 300, 420 }, -- s (5–7 min)
+
+	-- ilha
+	offlineGoldCapHours = 8,
+}

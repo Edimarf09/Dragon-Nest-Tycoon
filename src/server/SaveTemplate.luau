@@ -1,0 +1,33 @@
+-- "Banco de dados": formato do perfil salvo de cada player (ProfileStore).
+-- Regras: só o que não dá pra recalcular. Nível = calculado a partir do xp.
+-- Game passes NÃO ficam aqui (consulta o MarketplaceService).
+-- Mudou o formato? Sobe o version e migra no DataService.
+return {
+	version = 1,
+
+	gold = 0,
+	xp = 0,
+
+	-- coleção. uid = string única (HttpService:GenerateGUID)
+	dragons = {}, -- [uid] = { species = "fire", obtainedAt = os.time() }
+	eggs = {}, -- [uid] = { species = "steam", source = "shop" | "boss" | "breed" | "robux" }
+	album = {}, -- [speciesId] = true (espécies já descobertas)
+
+	-- ilha
+	incubators = {}, -- ["1"] = { eggUid = "...", readyAt = timestamp } (chave STRING: o ProfileStore não aceita array com buracos)
+	breeding = nil, -- { parentA = uid, parentB = uid, readyAt = timestamp } ou nil
+	buildings = {}, -- [buildingId] = nível
+	nestLevel = 1,
+	nestSpecies = {}, -- espécies que o ninho gera como tropa (máx. 3, ver sinergia)
+	plotMobs = { unlockedTier = 1, activeTier = 1 },
+	upgrades = {}, -- [upgradeId] = nível
+
+	-- retorno
+	lastOnline = 0, -- pra calcular o ouro offline
+	daily = { streak = 0, lastClaim = 0 },
+
+	-- segurança: compras já entregues (ProcessReceipt idempotente)
+	purchases = {}, -- [PurchaseId] = true
+
+	stats = { kills = 0, bossKills = 0, goldEarned = 0, playSeconds = 0 },
+}
