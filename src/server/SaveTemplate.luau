@@ -22,6 +22,9 @@ return {
 	plotMobs = { unlockedTier = 1, activeTier = 1 },
 	upgrades = {}, -- [upgradeId] = nível
 
+	-- configurações do jogador (volumes 0..1; graphics é placeholder por enquanto)
+	settings = { master = 1, music = 0.8, sfx = 1, graphics = "high" },
+
 	-- retorno
 	lastOnline = 0, -- pra calcular o ouro offline
 	daily = { streak = 0, lastClaim = 0 },

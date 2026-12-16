@@ -1,6 +1,5 @@
 -- DT: todas as regras numéricas decididas no design (ver Cofre → Design.md).
 return {
-	plotsPerServer = 8,
 	partyMax = 4,
 
 	-- bônus social

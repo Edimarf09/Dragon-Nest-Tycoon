@@ -1,13 +1,17 @@
 -- Ouro e XP: tick de produção, bônus social (amigos/party), divisão do ouro roubado.
 -- Por enquanto: renda base de teste + ouro offline. Dragões, bônus e roubo entram depois.
-local Players = game:GetService("Players")
 local Economy = require(game.ReplicatedStorage.Shared.Data.Economy)
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 
 local BASE_GOLD_PER_SEC = 1 -- provisório: renda da ilha sem dragões
 
 local M = {}
-local DataService
+local DataService, PlotService
+
+-- Quanto o plot produz por segundo. Hoje: renda base. Depois: + dragões da ilha.
+function M.PlotIncome(_plot): number
+	return BASE_GOLD_PER_SEC
+end
 
 function M.AddGold(player: Player, amount: number)
 	if not PlayerData.IsLoaded(player) then return end
@@ -17,6 +21,7 @@ end
 
 function M.Init(all)
 	DataService = all.DataService
+	PlotService = all.PlotService
 end
 
 function M.Start()
@@ -29,10 +34,14 @@ function M.Start()
 		end
 	end)
 
+	-- o PLOT produz, o DONO recebe. Sem plot = sem renda.
 	while true do
 		task.wait(1)
-		for _, player in Players:GetPlayers() do
-			M.AddGold(player, BASE_GOLD_PER_SEC)
+		for _, plot in PlotService.GetPlots() do
+			local owner = PlotService.GetOwner(plot)
+			if owner then
+				M.AddGold(owner, M.PlotIncome(plot))
+			end
 		end
 	end
 end
