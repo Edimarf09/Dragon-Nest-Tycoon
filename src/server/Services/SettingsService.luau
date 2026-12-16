@@ -1,10 +1,10 @@
 -- Configurações do jogador: o client lê (GetSettings) e pede pra salvar (SaveSettings).
--- O servidor valida tudo: volumes viram número entre 0 e 1, graphics só "low"/"medium"/"high".
+-- O servidor valida tudo: volumes viram número entre 0 e 1, graphics só "auto"/"low"/"medium"/"high".
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 
 local VOLUMES = { master = true, music = true, sfx = true }
-local GRAPHICS = { low = true, medium = true, high = true }
+local GRAPHICS = { auto = true, low = true, medium = true, high = true }
 local MIN_INTERVAL = 0.5 -- s entre saves do mesmo player (anti-spam)
 
 local M = {}

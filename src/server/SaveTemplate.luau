@@ -23,7 +23,7 @@ return {
 	upgrades = {}, -- [upgradeId] = nível
 
 	-- configurações do jogador (volumes 0..1; graphics é placeholder por enquanto)
-	settings = { master = 1, music = 0.8, sfx = 1, graphics = "high" },
+	settings = { master = 1, music = 0.8, sfx = 1, graphics = "auto" },
 
 	-- retorno
 	lastOnline = 0, -- pra calcular o ouro offline

@@ -4,6 +4,8 @@
 --   PlotTemplate (Model, PrimaryPart = Base)
 --     Base        (BasePart)       chão do plot; muda de cor com dono
 --     Checkpoint  (SpawnLocation)  onde o dono nasce/renasce
+--     Balcony     (BasePart)       sacada em semicírculo na frente; muda de cor junto com a Base
+--     MobSpawn    (BasePart)       área invisível na sacada onde os bichos do plot nascem (parte 4)
 --     Base.Sign   (BillboardGui) > Label (TextLabel)  nome do dono (some quando livre)
 local Plot = {}
 Plot.__index = Plot
@@ -22,6 +24,7 @@ function Plot.new(model: Model, index: number)
 	self.index = index
 	self.model = model
 	self.base = need(model, "Base", "BasePart")
+	self.balcony = need(model, "Balcony", "BasePart") -- sacada: onde os bichos do plot nascem (MobSpawn)
 	self.checkpoint = need(model, "Checkpoint", "SpawnLocation")
 	self.label = need(need(self.base, "Sign", "BillboardGui"), "Label", "TextLabel")
 	self.owner = nil :: Player?
@@ -38,6 +41,7 @@ end
 function Plot:claim(player: Player)
 	self.owner = player
 	self.base.Color = OWNED_COLOR
+	self.balcony.Color = OWNED_COLOR
 	self.label.Text = player.DisplayName
 	self.label.Parent.Enabled = true
 	player.RespawnLocation = self.checkpoint -- só o dono renasce aqui
@@ -57,6 +61,7 @@ function Plot:release()
 	self.model:SetAttribute("OwnerUserId", nil)
 	self.owner = nil
 	self.base.Color = FREE_COLOR
+	self.balcony.Color = FREE_COLOR
 	self.label.Text = ""
 	self.label.Parent.Enabled = false -- plot livre: sem letreiro
 	table.clear(self.mobs) -- TODO parte 4: remover os mobs do mundo
