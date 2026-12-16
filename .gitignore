@@ -19,3 +19,6 @@ sourcemap.json
 .obsidian/workspace*.json
 .claude/settings.local.json
 .vscode/
+
+# Cofre do Obsidian (design/estratégia): fica só no PC até o lançamento
+Cofre */
