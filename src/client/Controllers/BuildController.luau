@@ -1,15 +1,19 @@
 -- "E" nos espaços do PRÓPRIO plot + menu de construção. Só mostra e pede: o servidor (BuildService) decide.
 -- Visual no editor: StarterGui.BuildMenu (Panel: Title, List.ItemTemplate, Demolish, Close)
 -- e o ProximityPrompt "Prompt" de cada placa em PlotTemplate.Slots (Altar1.., Breeding1..; atributo Kind).
--- O menu só lista as construções do tipo da placa.
+-- O menu só lista as construções do tipo da placa. Em um ninho construído, lista os dragões do
+-- inventário que servem nele (mesmo elemento) pra colocar/trocar/tirar.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Buildings = require(ReplicatedStorage:WaitForChild("Shared").Data.Buildings)
+local Species = require(ReplicatedStorage.Shared.Data.Species)
+local Window = require(script.Parent.Parent.Classes.Window)
 
 local player = Players.LocalPlayer
 local M = {}
 local gui, panel, list, template
 local current -- nome da placa com o menu aberto
+local Inventory -- InventoryController
 
 local function remote()
 	return ReplicatedStorage.Remotes.Build
@@ -31,14 +35,46 @@ local function close()
 	current = nil
 end
 
-local function open(slot: BasePart)
+-- botão de dragão no menu do ninho (gerado na hora)
+local function dragonItem(text: string, right: string, order: number, onClick)
+	local item = template:Clone()
+	item.Name = "Dragon"
+	item:SetAttribute("Dynamic", true)
+	item.ItemName.Text, item.Cost.Text, item.LayoutOrder, item.Visible = text, right, order, true
+	if onClick then item.Activated:Connect(onClick) end
+	item.Parent = list
+end
+
+local open
+open = function(slot: BasePart)
 	current = slot.Name
 	local built = slot:GetAttribute("Building")
 	local kind = slot:GetAttribute("Kind")
 	for _, item in list:GetChildren() do
-		if item:IsA("GuiButton") and item ~= template then
+		if item:GetAttribute("Dynamic") then
+			item:Destroy()
+		elseif item:IsA("GuiButton") and item ~= template then
 			item.Visible = built == nil and Buildings.list[item.Name].slot == kind
 		end
+	end
+	local def = built and Buildings.list[built]
+	if def and def.station == "nest" then -- dragões do inventário que servem neste ninho
+		local here = slot:GetAttribute("DragonUid")
+		local function assign(uid)
+			return function()
+				if request("assign", slot.Name, uid) then task.defer(open, slot) end
+			end
+		end
+		local count = 0
+		for uid, dragon in Inventory.dragons do
+			local sp = Species[dragon.species]
+			if not table.find(sp.elements, def.element) then continue end
+			count += 1
+			local state = if uid == here then "In this nest" elseif Inventory.WhereIs(uid) then "Move here" else "Place"
+			dragonItem(sp.name, state, count, if uid == here then nil else assign(uid))
+		end
+		if here then dragonItem("Remove dragon", "", 100, assign(nil)) end
+		if count == 0 then dragonItem("No " .. def.element .. " dragon", "", 0) end
 	end
 	panel.Demolish.Visible = built ~= nil
 	panel.Title.Text = if built then Buildings.list[built].name else "Build"
@@ -59,6 +95,9 @@ local function refresh(slot: BasePart, slots: Folder)
 	if slot:GetAttribute("Unlocked") then
 		prompt.Enabled = true
 		prompt.ObjectText = if built then Buildings.list[built].name else "Empty slot"
+		if built and Buildings.list[built].station == "nest" and not slot:GetAttribute("DragonUid") then
+			prompt.ObjectText ..= " (no dragon)"
+		end
 		prompt.ActionText = if built then "Manage" else "Build"
 	elseif nextCost then
 		prompt.Enabled = true -- qualquer placa bloqueada pode ser liberada
@@ -80,6 +119,7 @@ local function bindPlot(plotIndex: number)
 	for _, slot in slots:GetChildren() do
 		slot:GetAttributeChangedSignal("Unlocked"):Connect(refreshAll)
 		slot:GetAttributeChangedSignal("Building"):Connect(refreshAll)
+		slot:GetAttributeChangedSignal("DragonUid"):Connect(refreshAll)
 		slot:WaitForChild("Prompt").Triggered:Connect(function()
 			if slot:GetAttribute("Unlocked") then
 				open(slot)
@@ -91,11 +131,14 @@ local function bindPlot(plotIndex: number)
 	refreshAll()
 end
 
-function M.Init(_all) end
+function M.Init(all)
+	Inventory = all.InventoryController
+end
 
 function M.Start()
 	gui = player:WaitForChild("PlayerGui"):WaitForChild("BuildMenu", math.huge) -- chega quando o personagem nasce (sem aviso de espera)
 	panel = gui.Panel
+	Window.new(panel, { onClose = close })
 	list = panel.List
 	template = list.ItemTemplate
 

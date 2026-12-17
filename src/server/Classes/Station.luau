@@ -35,6 +35,11 @@ function Station:start()
 	self.running = true
 	task.spawn(function()
 		repeat
+			while self.active and not self:canRun() do -- parado (ex.: ninho sem dragão): barra vazia
+				self.model:SetAttribute("CycleStart", nil)
+				task.wait(0.5) -- ponytail: polling barato; trocar por sinal se tiver muitas estações paradas
+			end
+			if not self.active then break end
 			local duration = self:cycleTime()
 			self.model:SetAttribute("CycleStart", workspace:GetServerTimeNow())
 			self.model:SetAttribute("CycleTime", duration)
@@ -49,6 +54,8 @@ end
 function Station:cycleTime(): number
 	return self.def.cycle or 10
 end
+
+function Station:canRun(): boolean return true end -- a filha pode travar o ciclo
 
 function Station:onCycle() end -- a filha define
 

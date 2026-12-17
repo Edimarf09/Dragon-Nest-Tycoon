@@ -97,7 +97,7 @@ function M.release(plot)
 end
 
 -- tropa nasce no altar (com vaga já reservada) e vai pelo caminho até a saída da sacada
-function M.spawnTroop(plot, element: string)
+function M.spawnTroop(plot, speciesId: string)
 	local owner = plot.owner
 	local altar, path, base = plot.model:FindFirstChild("Altar"), plot.model:FindFirstChild("Path"), plot.model:FindFirstChild("Base")
 	if not owner or not altar or not path then
@@ -113,14 +113,14 @@ function M.spawnTroop(plot, element: string)
 		task.wait(releaseAt - now)
 		if plot.owner ~= owner then return end -- plot foi solto enquanto esperava
 	end
-	local troop = Troop.new(element, owner)
+	local troop = Troop.new(speciesId, owner)
 	troop.plot = plot
 	troop.cooldown = 0
 	troop.position = altar.Position + Vector3.yAxis * FLY_HEIGHT
 	troop.region = "balcony" -- sai pela sacada
 	troop.waypoint = path.Position + base.CFrame.LookVector * (path.Size.Z / 2 + 6) + Vector3.yAxis * FLY_HEIGHT
 	troops[troop.id] = troop
-	event:FireAllClients("spawn", troop.id, "troop", element, troop.position, 1)
+	event:FireAllClients("spawn", troop.id, "troop", troop.elements[1], troop.position, 1)
 end
 
 local function removeTroop(troop)

@@ -2,10 +2,14 @@
 -- pro centro; setas < > passam pro próximo plot livre; CHOOSE pega o plot e nasce no checkpoint.
 -- Visual no editor: StarterGui.MainMenu, Lighting.MenuBlur,
 -- Workspace.MenuCamera (Model Persistent: Center + atributos OrbitRadius/OrbitHeight/OrbitSpeed/ChooseDistance/ChooseHeight).
+-- Controle: o analógico navega entre os botões (Play/Settings, Choose/Back); na escolha do plot o
+-- D-pad ←/→ são as setas e o B volta.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -105,6 +109,14 @@ local function showPlot(index: number?)
 	highlight.Parent = plotModel(index)
 end
 
+-- no controle, já deixa um botão selecionado
+local function selectFor(button: GuiObject)
+	if UserInputService.PreferredInput ~= Enum.PreferredInput.Gamepad then return end
+	task.defer(function() -- espera a tela aparecer (selecionar algo invisível dá aviso)
+		if button:IsDescendantOf(gui) and gui.Enabled then GuiService.SelectedObject = button end
+	end)
+end
+
 local function clearChoose()
 	if highlight then highlight:Destroy() highlight = nil end
 	for _, conn in plotConns do conn:Disconnect() end
@@ -118,6 +130,7 @@ local function showHome()
 	home.Visible = true
 	stopOrbit()
 	startOrbit()
+	selectFor(home.Buttons.Play)
 end
 
 local function showChoosePlot()
@@ -137,10 +150,13 @@ local function showChoosePlot()
 		end))
 	end
 	showPlot(nextFree(0, 1))
+	selectFor(choose.Select)
 end
 
 local function enterGame(character: Model)
 	clearChoose()
+	choose.Visible = false
+	GuiService.SelectedObject = nil -- seleção presa num menu escondido trava o personagem
 	stopOrbit()
 	gui.Enabled = false
 	blur.Enabled = false
@@ -152,10 +168,14 @@ local function tryClaim()
 	if busy or not current then return end
 	busy = true
 	fade(true) -- escurece antes de nascer: não se vê nada spawnando
+	local old = player.Character
 	local ok, err = ReplicatedStorage.Remotes.ClaimPlot:InvokeServer(current)
 	busy = false
 	if ok then
-		enterGame(player.Character or player.CharacterAdded:Wait())
+		-- espera o personagem NOVO (o do plot); se tinha um velho, a câmera não pode seguir ele
+		local character = player.Character
+		if not character or character == old then character = player.CharacterAdded:Wait() end
+		enterGame(character)
 		task.wait(0.5) -- dá tempo do plot/personagem carregarem atrás da tela preta
 		fade(false)
 	else
@@ -197,6 +217,7 @@ function M.Start()
 		home.Visible = false
 		controllers.SettingsController.Open(function()
 			home.Visible = true
+			selectFor(home.Buttons.Play)
 		end)
 	end)
 	choose.Back.Activated:Connect(showHome)
@@ -207,6 +228,63 @@ function M.Start()
 		if current then showPlot(nextFree(current, 1)) end
 	end)
 	choose.Select.Activated:Connect(tryClaim)
+	choose.Left.Selectable, choose.Right.Selectable = false, false -- setas: no controle é o D-pad
+
+	-- controle na escolha do plot: D-pad ←/→ = setas, B = voltar (só com a tela aberta).
+	-- A navegação de UI do Roblox engole o D-pad antes do Input Action System, por isso InputBegan.
+	-- A navegação nativa fica travada nos dois botões; o analógico alterna Choose/Back na mão.
+	-- no controle as setas mostram o ícone do D-pad no lugar de < >
+	local arrows = {}
+	for button, key in { [choose.Left] = Enum.KeyCode.DPadLeft, [choose.Right] = Enum.KeyCode.DPadRight } do
+		local icon = Instance.new("ImageLabel")
+		icon.Name = "PadIcon"
+		icon.BackgroundTransparency = 1
+		icon.Size = UDim2.fromScale(0.8, 0.8)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		icon.Image = UserInputService:GetImageForKeyCode(key)
+		icon.ScaleType = Enum.ScaleType.Fit
+		icon.Parent = button
+		arrows[button] = { icon = icon, text = button.Text }
+	end
+	local function arrowStyle()
+		local pad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+		for button, a in arrows do
+			a.icon.Visible = pad
+			button.Text = if pad then "" else a.text
+		end
+	end
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(arrowStyle)
+	-- virou controle com o menu aberto e nada selecionado (ex.: emulador/console liga depois): foca
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		if GuiService.SelectedObject then return end
+		if home.Visible then selectFor(home.Buttons.Play) elseif choose.Visible then selectFor(choose.Select) end
+	end)
+	arrowStyle()
+	for _, b in { choose.Select, choose.Back } do
+		b.NextSelectionLeft, b.NextSelectionRight, b.NextSelectionUp, b.NextSelectionDown = b, b, b, b
+	end
+	local stickHeld = false
+	UserInputService.InputChanged:Connect(function(input)
+		if input.KeyCode ~= Enum.KeyCode.Thumbstick1 or not (gui.Enabled and choose.Visible) then return end
+		local p = input.Position
+		if math.max(math.abs(p.X), math.abs(p.Y)) < 0.3 then
+			stickHeld = false
+		elseif math.max(math.abs(p.X), math.abs(p.Y)) > 0.7 and not stickHeld then
+			stickHeld = true -- um passo por empurrão
+			GuiService.SelectedObject = if GuiService.SelectedObject == choose.Back and choose.Select.Visible then choose.Select else choose.Back
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input)
+		if not (gui.Enabled and choose.Visible) or busy then return end
+		if input.KeyCode == Enum.KeyCode.DPadLeft then
+			if current then showPlot(nextFree(current, 1)) end
+		elseif input.KeyCode == Enum.KeyCode.DPadRight then
+			if current then showPlot(nextFree(current, -1)) end
+		elseif input.KeyCode == Enum.KeyCode.ButtonB then
+			showHome()
+		end
+	end)
 
 	gui.Enabled = true
 	blur.Enabled = true
@@ -217,6 +295,7 @@ function M.Start()
 	local elapsed = os.clock() - (screen:GetAttribute("StartedAt") or os.clock())
 	task.wait(math.max((screen:GetAttribute("MinSeconds") or 0) - elapsed, 0.3))
 	fade(false) -- tira a tela de loading: o menu já está pronto atrás
+	if home.Visible and not GuiService.SelectedObject then selectFor(home.Buttons.Play) end
 end
 
 return M

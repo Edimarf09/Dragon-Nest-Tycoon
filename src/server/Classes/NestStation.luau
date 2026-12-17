@@ -1,4 +1,5 @@
--- Ninho de elemento: a cada ciclo produz uma tropa do seu elemento.
+-- Ninho de elemento: com um dragão dentro (do mesmo elemento), a cada ciclo produz uma tropa daquela espécie.
+-- Sem dragão = parado.
 -- Altar cheio → espera na fila com a barra em 100%. Tem vaga → orbe voa até o altar → tropa nasce lá.
 -- Fogo/água/ar/terra são a MESMA classe: elemento, cor e tempo vêm do catálogo (Shared.Data.Buildings).
 local TweenService = game:GetService("TweenService")
@@ -6,12 +7,19 @@ local Station = require(script.Parent.Station)
 local Elements = require(game:GetService("ReplicatedStorage").Shared.Data.Elements)
 local BattleService = require(script.Parent.Parent.Services.BattleService)
 
+local Species = require(game:GetService("ReplicatedStorage").Shared.Data.Species)
+
 local NestStation = Station.extend()
+
+function NestStation:canRun(): boolean
+	return self.slot.species ~= nil
+end
 
 local ORB_TIME = 1.2
 
 function NestStation:onCycle()
-	if not BattleService.reserve(self.plot) then return end -- espera vaga no altar (fila)
+	local species = self.slot.species
+	if not species or not BattleService.reserve(self.plot) then return end -- espera vaga no altar (fila)
 	local altar = self.plot.model:FindFirstChild("Altar")
 	if not self.active or not altar then
 		BattleService.release(self.plot)
@@ -23,7 +31,7 @@ function NestStation:onCycle()
 	orb.Shape = Enum.PartType.Ball
 	orb.Size = Vector3.new(2, 2, 2)
 	orb.Material = Enum.Material.Neon
-	orb.Color = Elements.color(self.def.element)
+	orb.Color = Elements.color(Species[species].elements[1])
 	orb.Anchored, orb.CanCollide, orb.CanQuery, orb.CanTouch = true, false, false, false
 	orb.Position = self.model:GetPivot().Position + Vector3.yAxis * 8
 	orb.Parent = self.plot.model
@@ -34,7 +42,7 @@ function NestStation:onCycle()
 	tween.Completed:Wait()
 	orb:Destroy()
 	if self.active then
-		BattleService.spawnTroop(self.plot, self.def.element)
+		BattleService.spawnTroop(self.plot, species)
 	else
 		BattleService.release(self.plot)
 	end

@@ -3,8 +3,10 @@
 -- O servidor guarda e valida (SettingsService); aqui só aplica e pede pra salvar.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 
 local SLIDERS = { master = "Master", music = "Music", sfx = "SFX" } -- chave do save → nome da linha no painel
 
@@ -69,6 +71,31 @@ local function bindSlider(key: string)
 			setFromX(input.Position.X)
 		end
 	end
+	-- controle: só a bolinha é selecionável; com ela selecionada, ←/→ (D-pad ou analógico) muda o valor
+	local knob = bar.Knob
+	bar.Selectable = false
+	knob.NextSelectionLeft, knob.NextSelectionRight = knob, knob -- ←/→ não pula pra outro botão
+	local function step(dir: number)
+		values[key] = math.clamp(values[key] + dir * 0.05, 0, 1)
+		updateRow(key)
+		apply()
+		save()
+	end
+	local stickHeld = false
+	UserInputService.InputBegan:Connect(function(input)
+		if GuiService.SelectedObject ~= knob then return end
+		if input.KeyCode == Enum.KeyCode.DPadLeft then step(-1) elseif input.KeyCode == Enum.KeyCode.DPadRight then step(1) end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if input.KeyCode ~= Enum.KeyCode.Thumbstick1 or GuiService.SelectedObject ~= knob then return end
+		local x = input.Position.X
+		if math.abs(x) < 0.3 then
+			stickHeld = false
+		elseif math.abs(x) > 0.7 and not stickHeld then
+			stickHeld = true -- um passo por empurrão
+			step(math.sign(x))
+		end
+	end)
 	bar.InputBegan:Connect(begin)
 	bar.Knob.InputBegan:Connect(begin) -- a bolinha inteira também pega, mesmo a parte fora da barra
 	UserInputService.InputChanged:Connect(function(input)
@@ -105,10 +132,40 @@ function M.Start()
 		apply()
 		save()
 	end)
-	panel.Back.Activated:Connect(function()
+	local function back()
 		frame.Visible = false
 		if onClose then onClose() end
-	end)
+	end
+	local Window = require(script.Parent.Parent.Classes.Window)
+	local SettingsWindow = Window.extend()
+	function SettingsWindow:layout(input) -- botão CONTROLS no controle ou com um controle conectado
+		panel.Controls.Visible = input == Enum.PreferredInput.Gamepad or #UserInputService:GetConnectedGamepads() > 0
+		-- ordem fixa de cima pra baixo, igual TAB num formulário (o Roblox escolhe pelo mais perto, e as bolinhas mudam de X)
+		local order = { panel.Master.Bar.Knob, panel.Music.Bar.Knob, panel.SFX.Bar.Knob, panel.Graphics.Button, panel.Controls, panel.Back }
+		for i = #order, 1, -1 do
+			if not order[i].Visible then table.remove(order, i) end
+		end
+		for i, b in order do
+			b.NextSelectionUp = order[i - 1] or b
+			b.NextSelectionDown = order[i + 1] or b
+		end
+		Window.layout(self, input)
+	end
+	SettingsWindow.new(frame, { onClose = back }) -- B do controle = Back
+
+	-- tela CONTROLS: lista do Shared.Config com a imagem de cada botão do controle
+	local controls = gui.Controls
+	local controlsWindow = Window.new(controls)
+	for i, entry in Config.gamepadControls do
+		local row = controls.RowTemplate:Clone()
+		row.Name, row.LayoutOrder, row.Visible = entry[2], i, true
+		row.Key.Image = UserInputService:GetImageForKeyCode(entry[1])
+		row.Label.Text = entry[2]
+		row.Parent = controls
+	end
+	panel.Controls.Activated:Connect(function() controlsWindow:open() end)
+	controls.Close.Activated:Connect(function() controlsWindow:close() end)
+	panel.Back.Activated:Connect(back)
 
 	-- carrega o que está salvo no servidor
 	local saved = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GetSettings"):InvokeServer()

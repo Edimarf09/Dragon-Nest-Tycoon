@@ -1,7 +1,8 @@
 -- Construções nas placas do plot (PlotTemplate.Slots: Altar1.., Breeding1..; atributo Kind = tipo).
 -- Cada placa vira um objeto da classe do seu tipo (AltarSlot, BreedingSlot), filhas de Slot.
 -- Catálogo/preços: Shared.Data.Buildings. Visual: ServerStorage.Buildings.<id> (editor).
--- Remote Build(action, slotName, id): "build" | "demolish" | "unlock". O servidor valida tudo.
+-- Remote Build(action, slotName, id): "build" | "demolish" | "unlock" | "assign" (id = uid do dragão ou nil).
+-- O servidor valida tudo. Save: buildings[slot] = { id, level, dragon = uid? }
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Buildings = require(ReplicatedStorage.Shared.Data.Buildings)
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
@@ -48,6 +49,8 @@ local function load(player: Player, plot)
 			b = nil
 		end
 		slot:place(b and b.id)
+		local dragon = b and b.dragon and PlayerData.Get(player, "dragons." .. b.dragon)
+		if dragon and slot:acceptsDragon(dragon.species) then slot:setDragon(b.dragon, dragon.species) end
 	end
 end
 
@@ -86,6 +89,29 @@ function actions.demolish(player, slot)
 	return true
 end
 
+-- põe/troca/tira o dragão de uma construção. O mesmo dragão sai de onde estava antes.
+function actions.assign(player, slot, uid)
+	local b = PlayerData.Get(player, "buildings." .. slot.name)
+	if not b then return false, "nothing built" end
+	if uid then
+		local dragon = PlayerData.Get(player, "dragons." .. uid)
+		if not dragon then return false, "no such dragon" end
+		if not slot:acceptsDragon(dragon.species) then return false, "wrong element" end
+		for _, other in slotsOf[slot.plot] do
+			if other ~= slot and other.dragon == uid then
+				PlayerData.Set(player, "buildings." .. other.name .. ".dragon", nil)
+				other:setDragon(nil)
+			end
+		end
+		PlayerData.Set(player, "buildings." .. slot.name .. ".dragon", uid)
+		slot:setDragon(uid, dragon.species)
+	else
+		PlayerData.Set(player, "buildings." .. slot.name .. ".dragon", nil)
+		slot:setDragon(nil)
+	end
+	return true
+end
+
 function actions.unlock(player, slot)
 	if isUnlocked(player, slot) then return false, "already unlocked" end
 	local cost = Buildings.kinds[slot.kind].costs[bought(player, slot.plot, slot.kind) + 1]
@@ -95,6 +121,26 @@ function actions.unlock(player, slot)
 	PlayerData.Set(player, "unlocked." .. slot.name, true)
 	slot:setUnlocked(true)
 	return true
+end
+
+-- 1º dragão: o ninho do elemento dele já vem construído (grátis) na 1ª placa livre do altar, com ele dentro
+function M.GiveStarterNest(player: Player, species: string, uid: string)
+	local plot = PlotService.GetPlot(player)
+	local slots = plot and slotsOf[plot]
+	if not slots then return end
+	local id = species .. "Nest" -- fire → fireNest (Shared.Data.Buildings)
+	local best
+	for _, slot in slots do
+		if slot.kind == "altar" and slot:accepts(id) and isUnlocked(player, slot)
+			and not PlayerData.Get(player, "buildings." .. slot.name)
+			and (not best or slot.order < best.order) then
+			best = slot
+		end
+	end
+	if not best then return end
+	PlayerData.Set(player, "buildings." .. best.name, { id = id, level = 1, dragon = uid })
+	best:place(id)
+	best:setDragon(uid, species)
 end
 
 function M.Init(all)

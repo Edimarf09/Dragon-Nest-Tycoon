@@ -2,6 +2,7 @@
 -- O client só pede; o servidor (BattleService, remote Troops) valida cooldown, party e novato.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Window = require(script.Parent.Parent.Classes.Window)
 local TroopModes = require(ReplicatedStorage:WaitForChild("Shared").Data.TroopModes)
 
 local player = Players.LocalPlayer
@@ -12,6 +13,7 @@ function M.Init(_all) end
 function M.Start()
 	local hud = player:WaitForChild("PlayerGui"):WaitForChild("HUD", math.huge)
 	local panel = hud.TroopPanel
+	local window = Window.new(panel)
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Troops")
 	local focus, regions = "nearest", { balcony = true } -- o servidor carrega o salvo; aqui é o padrão visual
 
@@ -70,13 +72,12 @@ function M.Start()
 	Players.PlayerRemoving:Connect(function() task.defer(rebuild) end)
 	rebuild()
 
-	hud.Menu.Troops.Activated:Connect(function()
-		hud.Menu.Visible = false
-		panel.Visible = true
-		status("")
-	end)
+	function M.Toggle()
+		if window:toggle() then status("") end
+	end
+	hud.TroopsButton.Activated:Connect(M.Toggle)
 	panel.Close.Activated:Connect(function()
-		panel.Visible = false
+		window:close()
 	end)
 
 	-- carrega o que está salvo no servidor
