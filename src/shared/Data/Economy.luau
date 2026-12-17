@@ -10,16 +10,16 @@ return {
 	invaderShareBase = 0.75, -- níveis parecidos: 75% invasor / 25% dono
 	invaderShareMin = 0.50, -- invasor muito mais alto → 50/50
 	invaderLevelGap = 50, -- diferença de nível que já chega no mínimo
-	repeatFarmWindow = 600, -- s: farmar o mesmo plot nessa janela reduz a parte dos dois
 
 	-- XP de mob de outro player
 	invaderXpShare = 0.75,
 	ownerXpShare = 0.25,
 
-	-- tropas
-	focusDuration = 60, -- s
-	focusCooldown = 300, -- s
-	newbieProtection = 1200, -- s (cai se o novato focar alguém)
+	-- ataque a um jogador (botão ATTACK)
+	attackDuration = 60, -- s que as tropas ficam mirando o alvo
+	attackCooldown = 300, -- s até poder atacar de novo
+	attackSameTargetCooldown = 600, -- s até poder atacar a MESMA pessoa
+	newbieProtection = 1200, -- s no servidor sem poder ser atacado (cai se o novato atacar alguém)
 
 	-- bosses
 	worldBossInterval = { 900, 1200 }, -- s (15–20 min)

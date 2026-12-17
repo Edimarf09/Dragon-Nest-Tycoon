@@ -16,10 +16,15 @@ function Entity.new(stats, elements: { string })
 	self.hp = stats.maxHp
 	self.damage = stats.damage
 	self.xp = stats.xp
-	self.gold = stats.gold or 0
+	self.gold = stats.gold or stats.goldOnDeath or 0 -- quanto vale pra quem matar
 	self.elements = elements
 	self.position = Vector3.zero
 	return self
+end
+
+-- vida de 0 a 1 (barra em cima da entidade)
+function Entity:hpFraction(): number
+	return math.clamp(self.hp / self.maxHp, 0, 1)
 end
 
 function Entity:isDead(): boolean

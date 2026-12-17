@@ -1,17 +1,23 @@
--- Ninho de elemento: a cada ciclo produz uma tropa do seu elemento e solta uma orbe até o altar.
+-- Ninho de elemento: a cada ciclo produz uma tropa do seu elemento.
+-- Altar cheio → espera na fila com a barra em 100%. Tem vaga → orbe voa até o altar → tropa nasce lá.
 -- Fogo/água/ar/terra são a MESMA classe: elemento, cor e tempo vêm do catálogo (Shared.Data.Buildings).
 local TweenService = game:GetService("TweenService")
 local Station = require(script.Parent.Station)
 local Elements = require(game:GetService("ReplicatedStorage").Shared.Data.Elements)
+local BattleService = require(script.Parent.Parent.Services.BattleService)
 
 local NestStation = Station.extend()
 
 local ORB_TIME = 1.2
 
 function NestStation:onCycle()
+	if not BattleService.reserve(self.plot) then return end -- espera vaga no altar (fila)
 	local altar = self.plot.model:FindFirstChild("Altar")
-	if not altar then return end
-	-- orbe da cor do elemento voando até o altar (placeholder visual)
+	if not self.active or not altar then
+		BattleService.release(self.plot)
+		return
+	end
+	-- orbe da cor do elemento voando até o altar = a tropa sendo entregue
 	local orb = Instance.new("Part")
 	orb.Name = "Orb"
 	orb.Shape = Enum.PartType.Ball
@@ -25,10 +31,13 @@ function NestStation:onCycle()
 		Position = altar.Position + Vector3.yAxis * 4,
 	})
 	tween:Play()
-	tween.Completed:Once(function()
-		orb:Destroy()
-		-- TODO parte 4: a tropa nasce no altar e segue pelo caminho até a sacada
-	end)
+	tween.Completed:Wait()
+	orb:Destroy()
+	if self.active then
+		BattleService.spawnTroop(self.plot, self.def.element)
+	else
+		BattleService.release(self.plot)
+	end
 end
 
 return NestStation

@@ -2,7 +2,7 @@
 --   Workspace.MiniBossIslandTemplate / MobIslandTemplate / TreasureIslandTemplate = modelos pai (PrimaryPart = Base)
 --   Workspace.Islands.MiniBoss = marcadores (meio de cada aresta); atributo HeightJitter = ± studs sorteados
 --   Workspace.Islands.MobZone  = cilindro dos mobs soltos, fatiado em setores (classe Sector)
---     atributos: InnerRadius, MinGap, Sectors (8), IslandsPerSector (2), ThirdIslandChance (0..1)
+--     atributos: InnerRadius, MinGap, Sectors (8), IslandsPerSector (3), ExtraIslandChance (0..1, chance da 4ª)
 -- Ilha tesouro: a cada Economy.treasureInterval nasce num setor aleatório; bichos dão Economy.treasureMultiplier×.
 -- Arena (Workspace.Arena) e anel (Workspace.Ring) são fixos, direto no mapa.
 local ServerStorage = game:GetService("ServerStorage")
@@ -35,10 +35,13 @@ local function miniBosses(folder: Folder)
 				cleared:spawnAt(spot(), true)
 			end)
 		end)
+		island.mobKind = "miniBoss"
 		marker:Destroy()
 		island:spawnAt(spot())
 	end
 end
+
+local SHOW_SECTOR_WALLS = false -- true = mostra as divisas dos setores no Studio (pra depurar)
 
 local function mobZone(zonePart: BasePart)
 	local template = stash("MobIslandTemplate")
@@ -51,13 +54,28 @@ local function mobZone(zonePart: BasePart)
 		height = zonePart.Size.X, -- cilindro em pé: altura = Size.X
 		inner = zonePart:GetAttribute("InnerRadius") or 0,
 		gap = zonePart:GetAttribute("MinGap") or 0,
+		wallMargin = zonePart:GetAttribute("WallMargin") or 40, -- distância mínima da divisa do setor
 		sectors = zonePart:GetAttribute("Sectors") or 8,
 	}
-	local base = zonePart:GetAttribute("IslandsPerSector") or 2
-	local thirdChance = zonePart:GetAttribute("ThirdIslandChance") or 0
+	local base = zonePart:GetAttribute("IslandsPerSector") or 3
+	local extraChance = zonePart:GetAttribute("ExtraIslandChance") or 0
 	zonePart:Destroy()
+	if SHOW_SECTOR_WALLS and game:GetService("RunService"):IsStudio() then -- paredes na divisa dos setores (debug)
+		local len = zone.outer - zone.inner
+		for s = 0, zone.sectors - 1 do
+			local angle = s * 2 * math.pi / zone.sectors
+			local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+			local wall = Instance.new("Part")
+			wall.Name = "SectorWall" .. s
+			wall.Anchored, wall.CanCollide, wall.CanQuery, wall.CanTouch, wall.CastShadow = true, false, false, false, false
+			wall.Transparency, wall.Color, wall.Material = 0.8, Color3.fromRGB(255, 60, 60), Enum.Material.Neon
+			wall.Size = Vector3.new(1, zone.height, len)
+			wall.CFrame = CFrame.lookAt(zone.center + dir * (zone.inner + len / 2), zone.center + dir * zone.outer)
+			wall.Parent = folder
+		end
+	end
 	for s = 0, zone.sectors - 1 do
-		table.insert(sectors, Sector.new(s, zone, template, folder, base, thirdChance, Economy.mobIslandCount, Economy.mobIslandRespawn))
+		table.insert(sectors, Sector.new(s, zone, template, folder, base, extraChance, Economy.mobIslandCount, Economy.mobIslandRespawn))
 	end
 end
 

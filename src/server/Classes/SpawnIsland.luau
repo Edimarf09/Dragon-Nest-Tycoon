@@ -1,7 +1,8 @@
 -- Uma ilha com bichos. Só cuida de si: nasce num lugar, spawna os bichos e, quando o último morre,
 -- se destrói e avisa o dono (onCleared). Quem decide ONDE e QUANDO ela volta é o dono (ex.: Quadrant).
--- Os bichos ficam em <ilha>.Mobs.
+-- Os bichos são dados no BattleService (o client desenha).
 local TweenService = game:GetService("TweenService")
+local BattleService = require(script.Parent.Parent.Services.BattleService)
 local RunService = game:GetService("RunService")
 
 local RISE_FROM = 500 -- studs abaixo do lugar final (o Workspace.CloudFloor fica em y -400: nasce escondida)
@@ -29,7 +30,8 @@ function SpawnIsland.new(name: string, template: Model, parent: Instance, mobCou
 		parent = parent,
 		mobCount = mobCount,
 		onCleared = onCleared,
-		rewardMultiplier = 1, -- ilha tesouro = 2 (os bichos leem o atributo RewardMultiplier da ilha)
+		rewardMultiplier = 1, -- ilha tesouro = 2 (bichos dão 2× XP e ouro)
+		mobKind = "looseMob", -- Shared.Data.Mobs: looseMob (rochas), miniBoss...
 	}, SpawnIsland)
 end
 
@@ -44,44 +46,41 @@ function SpawnIsland:spawnAt(cf: CFrame, rise: boolean?)
 	island:SetAttribute("RewardMultiplier", self.rewardMultiplier)
 	local target = cf * island:GetPivot().Rotation -- mantém o pai em pé
 	island:PivotTo(target)
-	local mobs = Instance.new("Folder")
-	mobs.Name = "Mobs"
-	mobs.Parent = island
 	self.model = island
-	self:spawnMobs(mobs)
-	self.conn = mobs.ChildRemoved:Connect(function()
-		if #mobs:GetChildren() == 0 then
-			self:destroy()
-		end
-	end)
+	self.alive = 0
 	if rise then
 		island:PivotTo(target - Vector3.yAxis * RISE_FROM)
 		island.Parent = self.parent
-		task.spawn(glide, island, island:GetPivot(), target, RISE_TIME, Enum.EasingDirection.Out)
+		task.spawn(function()
+			glide(island, island:GetPivot(), target, RISE_TIME, Enum.EasingDirection.Out)
+			if self.model == island then self:spawnMobs() end -- bichos chegam quando a ilha para
+		end)
 	else
 		island.Parent = self.parent
+		self:spawnMobs()
 	end
 end
 
--- TODO parte 4: bichos de verdade (classe Mob/MiniBoss). Por enquanto: bloco vermelho no topo.
-function SpawnIsland:spawnMobs(folder: Folder)
+-- bichos em cima da ilha (dados no BattleService; o client desenha). Morreu o último → a ilha some.
+function SpawnIsland:spawnMobs()
 	local base = self.model.PrimaryPart
 	local top = base.Position + Vector3.yAxis * (base.Size.X / 2 + 2) -- cilindro em pé: altura = Size.X
 	local spread = base.Size.Y * 0.3
 	for _ = 1, self.mobCount do
-		local mob = Instance.new("Part")
-		mob.Name = "Mob"
-		mob.Anchored = true
-		mob.Size = Vector3.new(4, 4, 4)
-		mob.Color = if self.rewardMultiplier > 1 then Color3.fromRGB(255, 200, 40) else Color3.fromRGB(200, 50, 50)
-		mob.Position = top + Vector3.new(math.random(-spread, spread), 0, math.random(-spread, spread))
-		mob.Parent = folder
+		self.alive += 1
+		local pos = top + Vector3.new(math.random(-spread, spread), 0, math.random(-spread, spread))
+		BattleService.spawnMob(self.mobKind, nil, pos, {
+			reward = self.rewardMultiplier,
+			onDeath = function()
+				self.alive -= 1
+				if self.alive == 0 then self:destroy() end
+			end,
+		})
 	end
 end
 
 function SpawnIsland:destroy()
 	if not self.model then return end
-	self.conn:Disconnect()
 	local island = self.model
 	self.model = nil
 	task.spawn(function() -- afunda nas nuvens e some

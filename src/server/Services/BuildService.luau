@@ -43,7 +43,11 @@ local function load(player: Player, plot)
 		slots[slot.name] = slot
 		slot:setUnlocked(isUnlocked(player, slot))
 		local b = saved[slot.name]
-		slot:place(if b and slot:accepts(b.id) then b.id else nil)
+		if b and not slot:accepts(b.id) then -- save velho/inválido: sem isso a placa fica "ocupada" e vazia
+			PlayerData.Remove(player, "buildings." .. slot.name)
+			b = nil
+		end
+		slot:place(b and b.id)
 	end
 end
 

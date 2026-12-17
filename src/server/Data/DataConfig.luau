@@ -8,7 +8,7 @@ return {
 
 	stores = {
 		prod = "PlayerData_prod_v1",
-		dev = "PlayerData_dev_v1",
+		dev = "PlayerData_dev_v2",
 		mock = "PlayerData_mock",
 	},
 }

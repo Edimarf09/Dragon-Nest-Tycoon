@@ -5,7 +5,7 @@
 return {
 	version = 2,
 
-	gold = 0,
+	gold = 300, -- dá pro 1º ninho (250); sem isso o jogador novo trava (sem tropa = sem ouro)
 	xp = 0,
 
 	-- coleção. uid = string única (HttpService:GenerateGUID)
@@ -23,6 +23,7 @@ return {
 	nestSpecies = {}, -- espécies que o ninho gera como tropa (máx. 3, ver sinergia)
 	plotMobs = { unlockedTier = 1, activeTier = 1 },
 	upgrades = {}, -- [upgradeId] = nível
+	troopConfig = { focus = "nearest", regions = { balcony = true } }, -- Shared.Data.TroopModes
 
 	-- configurações do jogador (volumes 0..1; graphics é placeholder por enquanto)
 	settings = { master = 1, music = 0.8, sfx = 1, graphics = "auto" },

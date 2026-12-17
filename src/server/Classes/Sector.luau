@@ -1,5 +1,6 @@
 -- Uma fatia da zona dos mobs soltos (8 setores = "octodrante"). Tem a sua lista de ilhas e sabe
 -- onde elas podem nascer. Quando uma ilha some, espera o timer e a faz nascer em outro lugar do setor.
+-- Regra anti "sem mob pra farmar": se o setor ficar sem nenhuma ilha viva, uma surge na hora.
 local SpawnIsland = require(script.Parent.SpawnIsland)
 
 local Sector = {}
@@ -29,9 +30,10 @@ function Sector:randomSpot(): CFrame
 	local z = self.zone
 	local width = 2 * math.pi / z.sectors
 	local pos
-	for _ = 1, 30 do -- ponytail: tentativa e erro, e só olha o próprio setor; na divisa pode encostar no vizinho
-		local angle = (self.index + math.random()) * width
+	for _ = 1, 30 do -- ponytail: tentativa e erro, só olha o próprio setor (a margem da divisa evita encostar no vizinho)
 		local r = math.sqrt(math.random() * (z.outer ^ 2 - z.inner ^ 2) + z.inner ^ 2) -- uniforme na área
+		local margin = math.min(z.wallMargin / r, width / 2) -- longe da divisa (em ângulo, nesse raio)
+		local angle = self.index * width + margin + math.random() * (width - 2 * margin)
 		pos = z.center + Vector3.new(math.cos(angle) * r, (math.random() - 0.5) * z.height, math.sin(angle) * r)
 		local free = true
 		for _, other in self.islands do
@@ -57,7 +59,13 @@ function Sector:remove(island)
 end
 
 function Sector:onCleared(island)
-	if island ~= self.extra then -- as garantidas sempre voltam
+	local anyAlive = false
+	for _, other in self.islands do
+		if other.model then anyAlive = true break end
+	end
+	if not anyAlive then -- nunca deixa o setor sem ilha pra farmar: a que morreu volta na hora
+		self:spawnIsland(island, true)
+	elseif island ~= self.extra then -- as garantidas sempre voltam
 		task.delay(math.random(self.respawn[1], self.respawn[2]), function()
 			self:spawnIsland(island, true)
 		end)
