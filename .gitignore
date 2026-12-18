@@ -22,3 +22,6 @@ sourcemap.json
 
 # Cofre do Obsidian (design/estratégia): fica só no PC até o lançamento
 Cofre */
+
+# Imagens de referência/geradas (o jogo usa o que está em assets/)
+Concepts/

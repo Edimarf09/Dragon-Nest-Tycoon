@@ -30,6 +30,11 @@ function M.WhereIs(uid: string): BasePart?
 	return nil
 end
 
+-- nome pra mostrar: "Fire Dragon ★★ ✨" (estrelas = qualidade, ✨ = shiny)
+function M.Label(dragon): string
+	return Species[dragon.species].name .. " " .. string.rep("★", Eggs.stars(dragon)) .. (if dragon.shiny then " ✨" else "")
+end
+
 function M.Init(_all) end
 
 function M.Start()
@@ -49,7 +54,7 @@ function M.Start()
 			local sp = Species[dragon.species]
 			local item = template:Clone()
 			item.Name = uid
-			item.ItemName.Text = sp.name
+			item.ItemName.Text = M.Label(dragon)
 			item.Color.BackgroundColor3 = Elements.color(sp.elements[1])
 			local slot = M.WhereIs(uid)
 			item.Where.Text = if slot then Buildings.list[slot:GetAttribute("Building")].name else "Free"

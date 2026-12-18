@@ -1,0 +1,62 @@
+-- Comandos de teste. SÓ no Studio e SÓ no servidor (o client não alcança ServerStorage).
+-- Na barra de comando do Studio, em Play, lado do SERVIDOR:
+--   local T = game.ServerStorage.Test
+--   T:Invoke("egg", "rare")        -- dá um ovo pro 1º jogador (common/uncommon/rare)
+--   T:Invoke("bossNow")            -- boss mundial nasce agora
+--   T:Invoke("killBoss")           -- mata o boss com o crédito pro 1º jogador (testa drop e o próximo ciclo)
+--   T:Invoke("gold", 5000)         -- soma ouro
+--   T:Invoke("upgrade", "incubatorQueue", 2)  -- põe um upgrade no nível (ex.: fila da incubadora)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local PlayerData = require(script.Parent.Parent.Data.PlayerData)
+
+local M = {}
+local services
+
+local commands = {}
+
+function commands.egg(player, tier)
+	return services.HatchService.AddEgg(player, tier or "common", "test")
+end
+
+function commands.bossNow()
+	services.BossService.SpawnNow()
+	return "boss nasce em até 1 s"
+end
+
+function commands.killBoss(player)
+	local boss = services.BossService.Current()
+	if not boss then return "sem boss vivo (use bossNow)" end
+	boss.contribution[player] = (boss.contribution[player] or 0) + boss.hp
+	boss.hp = 0
+	services.BattleService.kill(boss, { owner = player })
+	return "boss morto"
+end
+
+function commands.gold(player, amount)
+	return services.EconomyService.AddGold(player, amount or 1000)
+end
+
+function commands.upgrade(player, id, level)
+	PlayerData.Set(player, "upgrades." .. id, level)
+	return id .. " = " .. tostring(level)
+end
+
+function M.Init(all)
+	services = all
+end
+
+function M.Start()
+	if not RunService:IsStudio() then return end -- jogo publicado: nada disso existe
+	local bindable = Instance.new("BindableFunction")
+	bindable.Name = "Test"
+	bindable.OnInvoke = function(command, ...)
+		local player = Players:GetPlayers()[1]
+		if not commands[command] then return "comando desconhecido: " .. tostring(command) end
+		if not (player and PlayerData.IsLoaded(player)) then return "sem jogador carregado" end
+		return commands[command](player, ...)
+	end
+	bindable.Parent = game:GetService("ServerStorage")
+end
+
+return M

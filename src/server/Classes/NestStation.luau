@@ -8,6 +8,8 @@ local Elements = require(game:GetService("ReplicatedStorage").Shared.Data.Elemen
 local BattleService = require(script.Parent.Parent.Services.BattleService)
 
 local Species = require(game:GetService("ReplicatedStorage").Shared.Data.Species)
+local Eggs = require(game:GetService("ReplicatedStorage").Shared.Data.Eggs)
+local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 
 local NestStation = Station.extend()
 
@@ -41,8 +43,10 @@ function NestStation:onCycle()
 	tween:Play()
 	tween.Completed:Wait()
 	orb:Destroy()
-	if self.active then
-		BattleService.spawnTroop(self.plot, species)
+	local owner = self.plot.owner
+	local dragon = owner and self.slot.dragon and PlayerData.IsLoaded(owner) and PlayerData.Get(owner, "dragons." .. self.slot.dragon)
+	if self.active and dragon then
+		BattleService.spawnTroop(self.plot, species, Eggs.power(dragon), dragon.shiny)
 	else
 		BattleService.release(self.plot)
 	end

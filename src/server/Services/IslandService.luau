@@ -25,7 +25,7 @@ end
 local function miniBosses(folder: Folder)
 	local template = stash("MiniBossIslandTemplate")
 	local jitter = folder:GetAttribute("HeightJitter") or 0
-	for _, marker in folder:GetChildren() do
+	for i, marker in folder:GetChildren() do
 		local cf = marker.CFrame
 		local function spot()
 			return cf + Vector3.yAxis * math.random(-jitter, jitter)
@@ -36,6 +36,7 @@ local function miniBosses(folder: Folder)
 			end)
 		end)
 		island.mobKind = "miniBoss"
+		island.elementSlot = i % 2 + 1 -- metade dos vértices com o 1º elemento do boss, metade com o 2º
 		marker:Destroy()
 		island:spawnAt(spot())
 	end

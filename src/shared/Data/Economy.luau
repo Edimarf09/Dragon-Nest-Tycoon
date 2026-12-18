@@ -22,7 +22,10 @@ return {
 	newbieProtection = 1200, -- s no servidor sem poder ser atacado (cai se o novato atacar alguém)
 
 	-- bosses
-	worldBossInterval = { 900, 1200 }, -- s (15–20 min)
+	worldBossInterval = 1200, -- s (20 min) desde a morte do boss anterior
+	ringMobs = 12, -- bichos no anel (os 2 elementos do próximo boss)
+	ringRespawn = { 20, 40 }, -- s pra um bicho do anel voltar
+	worldBossStay = 600, -- s: ninguém matou em 10 min → vai embora sem drop
 	miniBossRespawn = { 300, 420 }, -- s (5–7 min)
 	mobIslandRespawn = { 60, 120 }, -- s: rocha dos mobs soltos volta depois que todos morrem
 	mobIslandCount = 3, -- mobs por rocha

@@ -73,7 +73,7 @@ open = function(slot: BasePart)
 			if not table.find(sp.elements, def.element) then continue end
 			count += 1
 			local state = if uid == here then "In this nest" elseif Inventory.WhereIs(uid) then "Move here" else "Place"
-			dragonItem(sp.name, state, count, if uid == here then nil else assign(uid))
+			dragonItem(Inventory.Label(dragon), state, count, if uid == here then nil else assign(uid))
 		end
 		if here then dragonItem("Remove dragon", "", 100, assign(nil)) end
 		if count == 0 then dragonItem("No " .. def.element .. " dragon", "", 0) end

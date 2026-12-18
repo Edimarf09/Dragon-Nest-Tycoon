@@ -14,6 +14,7 @@ local MOBS = { -- visual → cor, tamanho
 	looseMob = { Color3.fromRGB(230, 140, 50), 3.5 },
 	strongMob = { Color3.fromRGB(150, 40, 40), 5 },
 	miniBoss = { Color3.fromRGB(130, 60, 190), 8 },
+	worldBoss = { Color3.fromRGB(90, 0, 20), 18 },
 	treasure = { Color3.fromRGB(255, 205, 40), 3.5 },
 }
 
@@ -33,10 +34,18 @@ local function spawn(id: number, kind: string, visual: string, position: Vector3
 	if kind == "troop" then
 		part.Shape = Enum.PartType.Ball
 		part.Size = Vector3.one * 3
-		part.Color = Elements.color(visual)
+		local element, shiny = visual:gsub("%*$", "") -- "fire*" = shiny
+		part.Color = Elements.color(element)
+		if shiny > 0 then
+			part.Material = Enum.Material.Neon
+			Instance.new("Sparkles", part).SparkleColor = part.Color
+		end
 	else
-		local look = MOBS[visual] or MOBS.looseMob
-		part.Color = look[1]
+		local look_, elements = table.unpack(string.split(visual, ":")) -- "looseMob:fire,steel"
+		local look = MOBS[look_] or MOBS.looseMob
+		local first = elements and string.split(elements, ",")[1]
+		-- cor do elemento (sem elemento ou tesouro = cor do tipo de bicho)
+		part.Color = if first and Elements.colors[first] and look_ ~= "treasure" then Elements.color(first) else look[1]
 		part.Size = Vector3.one * look[2]
 	end
 	part.CFrame = CFrame.new(position)

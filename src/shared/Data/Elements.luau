@@ -55,6 +55,20 @@ function Elements.color(element: string?): Color3
 	return Elements.colors[element] or Color3.new(1, 1, 1)
 end
 
+-- Ícones: 1 imagem com todos (assets/icons/elements_atlas.png), 6 por linha, 170 px cada, na ordem de
+-- Elements.list. Quadrado; pra círculo põe UICorner no ImageLabel.
+local ATLAS, TILE, PER_ROW = "rbxassetid://114752939238289", 170, 6
+
+function Elements.icon(label: ImageLabel | ImageButton, element: string?)
+	local i = element and table.find(Elements.list, element)
+	label.Image = if i then ATLAS else ""
+	label.BackgroundColor3 = Elements.color(element)
+	if i then
+		label.ImageRectOffset = Vector2.new((i - 1) % PER_ROW, (i - 1) // PER_ROW) * TILE
+		label.ImageRectSize = Vector2.new(TILE, TILE)
+	end
+end
+
 -- Híbrido defende com os dois elementos: os multiplicadores se multiplicam.
 function Elements.multiplier(attack: string, defenders: { string }): number
 	local m = 1

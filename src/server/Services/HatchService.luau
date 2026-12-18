@@ -16,6 +16,7 @@ local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 
 local M = {}
 local BuildService, InventoryService, PlotService
+local notify -- RemoteEvent Notify(texto): aviso no topo da tela (HudController)
 
 -- espécies básicas de cada raridade (o que o ovo pode virar)
 local hatchable = {}
@@ -50,6 +51,27 @@ local function weighted(weights): string
 	return next(weights)
 end
 
+-- espécie do ovo: os tipos do boss da vez (workspace.BossElements = "fire,ghost") pesam mais
+function M.RollSpecies(tier: string): string
+	local boss = string.split(workspace:GetAttribute("BossElements") or "", ",")
+	local weights = {}
+	for _, id in hatchable[tier] do
+		weights[id] = if table.find(boss, id) then Eggs.cycleWeight else 1
+	end
+	return weighted(weights)
+end
+
+-- qualidade + shiny ao chocar. parentShiny: ovo de cruzamento com pai/mãe shiny (chance maior, nunca garantido)
+function M.RollTraits(parentShiny: boolean)
+	local r, quality = math.random(), "normal"
+	for _, q in Eggs.quality do
+		r -= q.chance
+		if r <= 0 then quality = q.id break end
+	end
+	local chance = if parentShiny then Eggs.shinyParentChance else Eggs.shinyChance
+	return { quality = quality, shiny = math.random() < chance or nil }
+end
+
 function M.AddEgg(player: Player, tier: string, source: string): string
 	local uid = HttpService:GenerateGUID(false)
 	PlayerData.Set(player, "eggs." .. uid, { tier = tier, source = source, progress = 0 })
@@ -60,7 +82,9 @@ end
 function M.RollDrop(player: Player, mobKind: string)
 	local drop = Eggs.drops[mobKind]
 	if drop and PlayerData.IsLoaded(player) and math.random() < drop.chance then
-		M.AddEgg(player, weighted(drop.tiers), mobKind)
+		local tier = weighted(drop.tiers)
+		M.AddEgg(player, tier, mobKind)
+		notify:FireClient(player, "You found a " .. Eggs.tiers[tier].name .. "!")
 	end
 end
 
@@ -71,7 +95,9 @@ function M.BossDrops(damageBy: { [Player]: number })
 	for player, d in damageBy do
 		if not (player.Parent and PlayerData.IsLoaded(player)) then continue end
 		local rare = Eggs.worldBoss.rareBase + Eggs.worldBoss.rareBonus * (d / math.max(total, 1))
-		M.AddEgg(player, if math.random() < rare then "rare" else "uncommon", "worldBoss")
+		local tier = if math.random() < rare then "rare" else "uncommon"
+		M.AddEgg(player, tier, "worldBoss")
+		notify:FireClient(player, "World Boss reward: " .. Eggs.tiers[tier].name .. "!")
 	end
 end
 
@@ -183,8 +209,11 @@ local function step(player: Player)
 			local egg = PlayerData.Get(player, "eggs." .. inc.queue[1])
 			local finish = inc.startedAt + hatchTime(egg) - egg.progress
 			if finish > os.time() then break end
-			local pool = hatchable[egg.tier]
-			InventoryService.AddDragon(player, pool[math.random(#pool)])
+			local species, traits = M.RollSpecies(egg.tier), M.RollTraits(false)
+			InventoryService.AddDragon(player, species, traits)
+			if player.Parent then
+				notify:FireClient(player, "Hatched: " .. Species[species].name .. " " .. string.rep("★", Eggs.stars(traits)) .. (if traits.shiny then " ✨ SHINY!" else ""))
+			end
 			PlayerData.Remove(player, "eggs." .. table.remove(inc.queue, 1))
 			inc.startedAt = finish -- o próximo começa quando o anterior terminou (offline também)
 			changed = true
@@ -201,6 +230,9 @@ function M.Init(all)
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 	remotes.Name = "Remotes"
 	remotes.Parent = ReplicatedStorage
+	notify = Instance.new("RemoteEvent")
+	notify.Name = "Notify"
+	notify.Parent = remotes
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = "Hatch"
 	remote.Parent = remotes
@@ -218,13 +250,6 @@ function M.Init(all)
 end
 
 function M.Start()
-	-- só no Studio: ServerStorage.DevGiveEgg:Invoke(player, "rare") pra testar sem esperar drop
-	if game:GetService("RunService"):IsStudio() then
-		local dev = Instance.new("BindableFunction")
-		dev.Name = "DevGiveEgg"
-		dev.OnInvoke = function(player, tier) return M.AddEgg(player, tier or "common", "dev") end
-		dev.Parent = game:GetService("ServerStorage")
-	end
 	-- pegou o plot: mostra o estado salvo das incubadoras
 	PlotService.OnClaimed(function(player)
 		task.defer(function() -- depois do BuildService montar as construções

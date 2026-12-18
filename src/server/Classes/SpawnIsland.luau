@@ -71,6 +71,7 @@ function SpawnIsland:spawnMobs()
 		local pos = top + Vector3.new(math.random(-spread, spread), 0, math.random(-spread, spread))
 		BattleService.spawnMob(self.mobKind, nil, pos, {
 			reward = self.rewardMultiplier,
+			elementSlot = self.elementSlot, -- mini boss: elemento fixo pelo vértice
 			onDeath = function()
 				self.alive -= 1
 				if self.alive == 0 then self:destroy() end

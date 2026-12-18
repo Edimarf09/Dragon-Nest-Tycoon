@@ -1,6 +1,6 @@
 -- DT: ovos. O ovo guarda só a raridade; a espécie é sorteada ao chocar (entre as básicas dessa
 -- raridade em Shared.Data.Species). Números PROVISÓRIOS.
-return {
+local Eggs = {
 	-- hatch = segundos chocando
 	tiers = {
 		common = { name = "Common Egg", hatch = 60, color = Color3.fromRGB(235, 230, 210) },
@@ -19,6 +19,40 @@ return {
 	-- boss mundial: todo participante ganha 1 ovo. Chance de raro = base + bonus * fração do dano dele.
 	worldBoss = { rareBase = 0.1, rareBonus = 0.6 },
 
+	-- ao chocar: tipo do boss da vez pesa mais no sorteio da espécie (dentro da raridade do ovo)
+	cycleWeight = 2,
+
+	-- qualidade (estrelas): sorteada ao chocar, multiplica vida e dano da tropa
+	quality = {
+		{ id = "normal", chance = 0.70, power = 1, stars = 1 },
+		{ id = "good", chance = 0.22, power = 1.1, stars = 2 },
+		{ id = "great", chance = 0.07, power = 1.25, stars = 3 },
+		{ id = "perfect", chance = 0.01, power = 1.5, stars = 4 },
+	},
+	-- shiny: visual diferente + força (multiplica com a qualidade). Não herda no cruzamento;
+	-- pai/mãe shiny só aumentam a chance (shinyParentChance).
+	shinyChance = 0.001,
+	shinyParentChance = 0.01,
+	shinyPower = 2,
+
 	-- incubadora: 1 ovo por vez; upgrades (Shared.Data.Upgrades) aumentam a fila e mantêm o progresso
 	queueBase = 1,
 }
+
+-- força do dragão (multiplica vida e dano da tropa). Dragão antigo sem qualidade = normal.
+function Eggs.power(dragon): number
+	local p = 1
+	for _, q in Eggs.quality do
+		if q.id == dragon.quality then p = q.power end
+	end
+	return p * (if dragon.shiny then Eggs.shinyPower else 1)
+end
+
+function Eggs.stars(dragon): number
+	for _, q in Eggs.quality do
+		if q.id == dragon.quality then return q.stars end
+	end
+	return 1
+end
+
+return Eggs

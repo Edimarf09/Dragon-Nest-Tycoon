@@ -11,9 +11,13 @@ local STARTERS = { "fire", "water", "air", "earth" }
 local M = {}
 local BuildService
 
-function M.AddDragon(player: Player, species: string): string
+-- extra = { quality = "great", shiny = true } (do ovo); sem extra = normal
+function M.AddDragon(player: Player, species: string, extra): string
 	local uid = HttpService:GenerateGUID(false)
-	PlayerData.Set(player, "dragons." .. uid, { species = species, obtainedAt = os.time() })
+	PlayerData.Set(player, "dragons." .. uid, {
+		species = species, obtainedAt = os.time(),
+		quality = extra and extra.quality or "normal", shiny = extra and extra.shiny or nil,
+	})
 	PlayerData.Set(player, "album." .. species, true)
 	return uid
 end

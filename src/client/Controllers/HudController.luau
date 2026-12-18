@@ -1,10 +1,13 @@
--- HUD: ouro (centro superior), barra de XP na base da tela com a caixa do nível à esquerda, botões no meio da direita (🎒 inventário, ⚔️ tropas, ⚙️ settings).
+-- HUD: barra de XP na base da tela com a caixa do nível e o ouro (GoldBox) à esquerda, timer do boss mundial
+-- no topo (HUD.BossTimer: lê workspace BossElements/BossAt/BossAlive do BossService), botões à direita.
 -- Visual no editor: StarterGui.HUD. Lê os atributos Gold/Xp do player (o servidor escreve, o client só lê).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Levels = require(ReplicatedStorage:WaitForChild("Shared").Data.Levels)
+local Elements = require(ReplicatedStorage.Shared.Data.Elements)
+local Economy = require(ReplicatedStorage.Shared.Data.Economy)
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local BUTTONS = { "InventoryButton", "TroopsButton", "SettingsButton" } -- ordem da esquerda pra direita / de cima pra baixo
@@ -24,7 +27,7 @@ function M.Start()
 	local xpBar = player.PlayerGui:WaitForChild("XpHud", math.huge).XpBar
 
 	local function updateGold()
-		hud.Gold.Text = tostring(player:GetAttribute("Gold") or 0)
+		xpBar.GoldBox.Inner.Amount.Text = tostring(player:GetAttribute("Gold") or 0)
 	end
 	local function updateXp()
 		local level, have, need = Levels.fromXp(player:GetAttribute("Xp") or 0)
@@ -38,6 +41,45 @@ function M.Start()
 	player:GetAttributeChangedSignal("Xp"):Connect(updateXp)
 	updateGold()
 	updateXp()
+
+	-- aviso no topo (ovo caiu, chocou...): fica 3 s; aviso novo substitui o anterior
+	local toast, shown = hud.Toast, 0
+	ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Notify").OnClientEvent:Connect(function(text: string)
+		shown += 1
+		local mine = shown
+		toast.Text = text
+		toast.Visible = true
+		task.delay(3, function()
+			if shown == mine then toast.Visible = false end
+		end)
+	end)
+
+	-- timer do boss: barra esvazia até nascer; vivo = vermelha "WORLD BOSS!"
+	local timer = hud.BossTimer
+	local brown = timer.Fill.BackgroundColor3
+	local function bossElements()
+		local list = string.split(workspace:GetAttribute("BossElements") or "", ",")
+		for i = 1, 2 do
+			Elements.icon(timer["Element" .. i], list[i])
+		end
+	end
+	workspace:GetAttributeChangedSignal("BossElements"):Connect(bossElements)
+	bossElements()
+	task.spawn(function()
+		while timer.Parent do
+			if workspace:GetAttribute("BossAlive") then
+				timer.Fill.Size = UDim2.fromScale(1, 1)
+				timer.Fill.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+				timer.Label.Text = "WORLD BOSS!"
+			else
+				local left = math.max((workspace:GetAttribute("BossAt") or 0) - workspace:GetServerTimeNow(), 0)
+				timer.Fill.Size = UDim2.fromScale(math.clamp(left / Economy.worldBossInterval, 0, 1), 1)
+				timer.Fill.BackgroundColor3 = brown
+				timer.Label.Text = string.format("BOSS %02d:%02d", left // 60, left % 60)
+			end
+			task.wait(0.5)
+		end
+	end)
 
 	-- botões por dispositivo: PC e console embaixo à direita (console mostra o atalho);
 	-- celular no meio da direita (longe do pulo)

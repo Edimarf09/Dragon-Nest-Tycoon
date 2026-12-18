@@ -11,9 +11,13 @@ local CHARGE_PER_SEC = 0.08 -- ~12 s pra encher só com o tempo
 local CHARGE_PER_KILL = 0.35
 local CHARGED_MULT = 3
 
-function Troop.new(speciesId: string, owner: Player)
+-- power = qualidade × shiny do dragão no ninho (Shared.Data.Eggs.power)
+function Troop.new(speciesId: string, owner: Player, power: number?)
 	local species = Species[speciesId]
-	local self = setmetatable(Entity.new(species.troop, species.elements), Troop)
+	local stats = table.clone(species.troop)
+	stats.maxHp *= power or 1
+	stats.damage *= power or 1
+	local self = setmetatable(Entity.new(stats, species.elements), Troop)
 	self.speciesId = speciesId
 	self.owner = owner
 	self.target = nil -- definido pelo BattleService (mais próximo / botão / foco)

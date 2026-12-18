@@ -48,6 +48,7 @@ local configs = {} -- [player] = { focus, regions = { [region] = true } }
 local attacks = {} -- [player] = { target, focus, regions, ends }
 local joinedAt, attackedSomeone, lastAttack, lastAttackOn = {}, {}, {}, {} -- lastAttackOn[player][userId]
 local EconomyService, PlotService, HatchService
+local BossService = require(script.Parent.BossService) -- direto: as ilhas já criam bichos no Init
 
 -- remotes criados ao carregar o módulo (outros services podem spawnar bichos já no Init)
 local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
@@ -97,7 +98,7 @@ function M.release(plot)
 end
 
 -- tropa nasce no altar (com vaga já reservada) e vai pelo caminho até a saída da sacada
-function M.spawnTroop(plot, speciesId: string)
+function M.spawnTroop(plot, speciesId: string, power: number?, shiny: boolean?)
 	local owner = plot.owner
 	local altar, path, base = plot.model:FindFirstChild("Altar"), plot.model:FindFirstChild("Path"), plot.model:FindFirstChild("Base")
 	if not owner or not altar or not path then
@@ -113,14 +114,15 @@ function M.spawnTroop(plot, speciesId: string)
 		task.wait(releaseAt - now)
 		if plot.owner ~= owner then return end -- plot foi solto enquanto esperava
 	end
-	local troop = Troop.new(speciesId, owner)
+	local troop = Troop.new(speciesId, owner, power)
+	troop.visual = troop.elements[1] .. (if shiny then "*" else "") -- "*" = shiny (o client brilha)
 	troop.plot = plot
 	troop.cooldown = 0
 	troop.position = altar.Position + Vector3.yAxis * FLY_HEIGHT
 	troop.region = "balcony" -- sai pela sacada
 	troop.waypoint = path.Position + base.CFrame.LookVector * (path.Size.Z / 2 + 6) + Vector3.yAxis * FLY_HEIGHT
 	troops[troop.id] = troop
-	event:FireAllClients("spawn", troop.id, "troop", troop.elements[1], troop.position, 1)
+	event:FireAllClients("spawn", troop.id, "troop", troop.visual, troop.position, 1)
 end
 
 local function removeTroop(troop)
@@ -131,14 +133,15 @@ end
 
 -- ===== bichos =====
 
--- opts = { plot?, reward? (multiplicador), onDeath? }
+-- opts = { plot?, reward? (multiplicador), onDeath?, elementSlot? (1/2: qual elemento do ciclo) }
 function M.spawnMob(kind: string, tier: number?, position: Vector3, opts)
-	local mob = Mob.new(kind, tier, opts and opts.plot)
+	local mob = Mob.new(kind, tier, opts and opts.plot, BossService.ElementsFor(kind, opts and opts.elementSlot))
 	mob.position = position
 	mob.cooldown = 0
 	mob.reward = opts and opts.reward or 1
 	mob.onDeath = opts and opts.onDeath
-	mob.visual = if mob.reward > 1 then "treasure" else kind
+	-- "looseMob:fire" / "strongMob:fire,steel" (o client pinta pela cor do 1º elemento)
+	mob.visual = (if mob.reward > 1 then "treasure" else kind) .. ":" .. table.concat(mob.elements, ",")
 	mob.region = TroopModes.mobRegion[kind]
 	mobs[mob.id] = mob
 	event:FireAllClients("spawn", mob.id, "mob", mob.visual, position, 1)
@@ -163,6 +166,7 @@ end
 
 -- alguém morreu: quem deu o ÚLTIMO golpe leva ouro/XP e carga do ataque (assistência não conta)
 local function kill(victim, killer)
+	if not (mobs[victim.id] or troops[victim.id]) then return end -- já morreu (ex.: Test matando de novo)
 	if troops[victim.id] then
 		removeTroop(victim)
 	else
@@ -189,6 +193,12 @@ local function kill(victim, killer)
 		if victim.kind then HatchService.RollDrop(owner, victim.kind) end -- quem matou leva o ovo
 	end
 	if victim.onDeath then victim.onDeath(victim) end
+end
+
+-- Test (só Studio): mata na hora, com o crédito pro killer ({ owner = player })
+function M.kill(victim, killer)
+	killer.onKill = killer.onKill or function() end
+	kill(victim, killer)
 end
 
 -- bichos da sacada: nascem na área MobSpawn e renascem enquanto o plot tiver dono
@@ -411,7 +421,7 @@ function M.Init(all)
 	-- quem acabou de entrar recebe tudo que já existe
 	sync.OnServerInvoke = function()
 		local out = {}
-		for _, t in troops do table.insert(out, { t.id, "troop", t.elements[1], t.position, t:hpFraction() }) end
+		for _, t in troops do table.insert(out, { t.id, "troop", t.visual, t.position, t:hpFraction() }) end
 		for _, m in mobs do table.insert(out, { m.id, "mob", m.visual, m.position, m:hpFraction() }) end
 		return out
 	end
