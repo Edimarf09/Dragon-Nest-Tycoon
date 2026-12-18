@@ -47,7 +47,7 @@ local hurtMobs = {} -- bichos que levaram dano neste tick (manda a vida no fim)
 local configs = {} -- [player] = { focus, regions = { [region] = true } }
 local attacks = {} -- [player] = { target, focus, regions, ends }
 local joinedAt, attackedSomeone, lastAttack, lastAttackOn = {}, {}, {}, {} -- lastAttackOn[player][userId]
-local EconomyService, PlotService, HatchService
+local EconomyService, PlotService, HatchService, PremiumService
 local BossService = require(script.Parent.BossService) -- direto: as ilhas já criam bichos no Init
 
 -- remotes criados ao carregar o módulo (outros services podem spawnar bichos já no Init)
@@ -80,7 +80,8 @@ end
 -- reserva uma vaga no altar; se estiver cheio, ESPERA na fila (yield). false = desistiu (plot solto).
 function M.reserve(plot): boolean
 	local altar = altarOf(plot)
-	if altar.used >= ALTAR_CAP then
+	local cap = ALTAR_CAP + (if plot.owner then PremiumService.Bonus(plot.owner, "altarCap") else 0) -- passe +1
+	if altar.used >= cap then
 		table.insert(altar.queue, coroutine.running())
 		if not coroutine.yield() then return false end
 	end
@@ -187,8 +188,9 @@ local function kill(victim, killer)
 		gold, xp = gold * share, xp * Economy.invaderXpShare
 	end
 	if owner.Parent then
-		EconomyService.AddGold(owner, math.floor(gold))
-		EconomyService.AddXp(owner, math.floor(xp))
+		local goldMult = (1 + EconomyService.UpgradeBonus(owner, "goldPerKill")) * (if PremiumService.Has(owner, "goldX2") then 2 else 1)
+		EconomyService.AddGold(owner, math.floor(gold * goldMult))
+		EconomyService.AddXp(owner, math.floor(xp * (1 + EconomyService.UpgradeBonus(owner, "xpPerKill"))))
 		if PlayerData.IsLoaded(owner) then PlayerData.Increment(owner, "stats.kills", 1) end
 		if victim.kind then HatchService.RollDrop(owner, victim.kind) end -- quem matou leva o ovo
 	end
@@ -206,7 +208,8 @@ local function spawnPlotMob(plot)
 	local area = plot.model:FindFirstChild("MobSpawn")
 	if not area or not plot.owner then return end
 	local offset = Vector3.new((math.random() - 0.5) * area.Size.X, area.Size.Y / 2 + 2, (math.random() - 0.5) * area.Size.Z)
-	local mob = M.spawnMob("plotMob", 1, area.CFrame:PointToWorldSpace(offset), {
+	local tier = 1 + EconomyService.UpgradeBonus(plot.owner, "plotMobTier") -- upgrade: sacada mais forte, mais ouro
+	local mob = M.spawnMob("plotMob", tier, area.CFrame:PointToWorldSpace(offset), {
 		plot = plot,
 		onDeath = function(dead)
 			plotMobs[plot][dead] = nil
@@ -418,6 +421,7 @@ function M.Init(all)
 	EconomyService = all.EconomyService
 	PlotService = all.PlotService
 	HatchService = all.HatchService
+	PremiumService = all.PremiumService
 	-- quem acabou de entrar recebe tudo que já existe
 	sync.OnServerInvoke = function()
 		local out = {}

@@ -1,5 +1,5 @@
 -- Inventário: espelho do servidor (InventoryService). O client só mostra e pede.
--- Visual no editor: StarterGui.HUD.InventoryButton / InventoryPanel (List.ItemTemplate: Color, ItemName, Where)
+-- Visual no editor: StarterGui.HUD.InventoryButton / InventoryPanel (Tabs.Dragons/Items, List.ItemTemplate: Color, ItemName, Where)
 -- e StarterGui.StarterPick (escolha do 1º dragão: Panel.Options.<species>).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,12 +8,14 @@ local Species = require(Shared.Species)
 local Elements = require(Shared.Elements)
 local Buildings = require(Shared.Buildings)
 local Eggs = require(Shared.Eggs)
+local Premium = require(Shared.Premium)
 local Window = require(script.Parent.Parent.Classes.Window)
 
 local player = Players.LocalPlayer
 local M = {}
 M.dragons = {} -- [uid] = { species, obtainedAt } (espelho)
 M.eggs = {} -- [uid] = { tier, progress, incubator? } (espelho)
+M.items = {} -- [chave] = quantidade: itens de Robux (espelho)
 local listeners = {}
 
 function M.OnChanged(fn)
@@ -45,10 +47,38 @@ function M.Start()
 	local panel = hud.InventoryPanel
 	local template = panel.List.ItemTemplate
 	local window = Window.new(panel)
+	local tab = "Dragons"
 
 	local function rebuild()
 		for _, c in panel.List:GetChildren() do
 			if c:IsA("GuiButton") and c ~= template then c:Destroy() end
+		end
+		for name, b in { Dragons = panel.Tabs.Dragons, Items = panel.Tabs.Items } do
+			b.BackgroundTransparency = if name == tab then 0 else 0.6
+		end
+		if tab == "Items" then
+			local count = 0
+			for key, n in M.items do
+				if n < 1 then continue end
+				count += 1
+				local item = template:Clone()
+				item.Name = key
+				item.LayoutOrder = Premium.products[key].order
+				item.ItemName.Text = Premium.products[key].name
+				item.Color.BackgroundColor3 = Color3.fromRGB(80, 200, 255)
+				item.Where.Text = "x" .. n
+				item.Visible = true
+				item.Parent = panel.List
+			end
+			if count == 0 then
+				local item = template:Clone()
+				item.Name = "Empty"
+				item.ItemName.Text = "No items yet"
+				item.Where.Text = ""
+				item.Visible = true
+				item.Parent = panel.List
+			end
+			return
 		end
 		for uid, dragon in M.dragons do
 			local sp = Species[dragon.species]
@@ -77,6 +107,7 @@ function M.Start()
 	local function set(inv)
 		M.dragons = inv.dragons or {}
 		M.eggs = inv.eggs or {}
+		M.items = inv.items or {}
 		if panel.Visible then rebuild() end
 		for _, fn in listeners do task.spawn(fn) end
 	end
@@ -92,6 +123,9 @@ function M.Start()
 		if window:toggle() then rebuild() end
 	end
 	hud.InventoryButton.Activated:Connect(M.Toggle)
+	for _, b in panel.Tabs:GetChildren() do
+		if b:IsA("GuiButton") then b.Activated:Connect(function() tab = b.Name rebuild() end) end
+	end
 	panel.Close.Activated:Connect(function()
 		panel.Visible = false
 	end)

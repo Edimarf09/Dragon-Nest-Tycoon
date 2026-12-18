@@ -13,9 +13,10 @@ local Shared = ReplicatedStorage.Shared.Data
 local Eggs = require(Shared.Eggs)
 local Species = require(Shared.Species)
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
+local Premium = require(ReplicatedStorage.Shared.Data.Premium)
 
 local M = {}
-local BuildService, InventoryService, PlotService
+local BuildService, InventoryService, PlotService, PremiumService
 local notify -- RemoteEvent Notify(texto): aviso no topo da tela (HudController)
 
 -- espécies básicas de cada raridade (o que o ovo pode virar)
@@ -27,8 +28,9 @@ for id, sp in Species do
 	end
 end
 
+-- nível do upgrade = comprado (save) + passes de Robux (PremiumService)
 local function upgrade(player, id): number
-	return PlayerData.Get(player, "upgrades." .. id) or 0
+	return (PlayerData.Get(player, "upgrades." .. id) or 0) + PremiumService.Bonus(player, id)
 end
 
 local function capacity(player): number
@@ -194,6 +196,16 @@ function actions.take(player, slotName, uid, egg, inc)
 	return true
 end
 
+-- gasta 1 item "chocar agora" (comprado com Robux) no ovo chocando: termina já
+function actions.rush(player, slotName, uid, egg, inc)
+	if inc.queue[1] ~= uid then return false, "egg is not hatching" end
+	local key = Premium.rushKey(egg.tier)
+	if (PlayerData.Get(player, "items." .. key) or 0) < 1 then return false, "no Hatch now item" end
+	PlayerData.Increment(player, "items." .. key, -1)
+	inc.startedAt = os.time() - hatchTime(egg) + egg.progress
+	return true
+end
+
 -- choca o que terminou (vários de uma vez se ficou offline) e limpa incubadora demolida
 local function step(player: Player)
 	for slotName, inc in PlayerData.Get(player, "incubators") do
@@ -226,6 +238,7 @@ function M.Init(all)
 	BuildService = all.BuildService
 	InventoryService = all.InventoryService
 	PlotService = all.PlotService
+	PremiumService = all.PremiumService
 
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 	remotes.Name = "Remotes"
@@ -245,6 +258,7 @@ function M.Init(all)
 		local inc = PlayerData.Get(player, "incubators." .. slotName) or { queue = {}, startedAt = os.time() }
 		local ok, err = actions[action](player, slotName, uid, egg, inc)
 		if ok then save(player, slotName, inc) end
+		if ok and action == "rush" then step(player) end
 		return ok, err
 	end
 end

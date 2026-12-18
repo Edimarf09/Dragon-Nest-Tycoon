@@ -39,6 +39,23 @@ local Eggs = {
 	queueBase = 1,
 }
 
+-- chances de cada espécie num ovo dessa raridade, com os tipos do boss da vez pesando cycleWeight.
+-- Mesma conta do HatchService.RollSpecies. Retorna { {species, %}, ... } do mais provável pro menos.
+function Eggs.odds(tier: string, bossElements: { string }): { { any } }
+	local Species = require(script.Parent.Species)
+	local list, total = {}, 0
+	for id, sp in Species do
+		if sp.rarity == tier and #sp.elements == 1 then
+			local w = if table.find(bossElements, id) then Eggs.cycleWeight else 1
+			table.insert(list, { id, w })
+			total += w
+		end
+	end
+	for _, e in list do e[2] = e[2] / total * 100 end
+	table.sort(list, function(a, b) return a[2] > b[2] or (a[2] == b[2] and a[1] < b[1]) end)
+	return list
+end
+
 -- força do dragão (multiplica vida e dano da tropa). Dragão antigo sem qualidade = normal.
 function Eggs.power(dragon): number
 	local p = 1

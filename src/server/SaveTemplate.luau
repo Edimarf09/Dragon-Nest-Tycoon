@@ -11,6 +11,7 @@ return {
 	-- coleção. uid = string única (HttpService:GenerateGUID)
 	dragons = {}, -- [uid] = { species = "fire", obtainedAt = os.time() }
 	eggs = {}, -- [uid] = { tier = "common", source = "looseMob" | "worldBoss" | ..., progress = s, incubator = placa? }
+	items = {}, -- [itemKey] = quantidade: itens comprados com Robux (rushCommon...: chocar agora)
 	album = {}, -- [speciesId] = true (espécies já descobertas)
 
 	-- ilha

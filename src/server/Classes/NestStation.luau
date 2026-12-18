@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local Station = require(script.Parent.Station)
 local Elements = require(game:GetService("ReplicatedStorage").Shared.Data.Elements)
 local BattleService = require(script.Parent.Parent.Services.BattleService)
+local EconomyService = require(script.Parent.Parent.Services.EconomyService)
 
 local Species = require(game:GetService("ReplicatedStorage").Shared.Data.Species)
 local Eggs = require(game:GetService("ReplicatedStorage").Shared.Data.Eggs)
@@ -18,6 +19,12 @@ function NestStation:canRun(): boolean
 end
 
 local ORB_TIME = 1.2
+
+-- upgrade "Faster nest": ciclo mais curto
+function NestStation:cycleTime(): number
+	local owner = self.plot.owner
+	return self.def.cycle / (1 + (if owner then EconomyService.UpgradeBonus(owner, "nestSpeed") else 0))
+end
 
 function NestStation:onCycle()
 	local species = self.slot.species

@@ -8,6 +8,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Buildings = require(ReplicatedStorage:WaitForChild("Shared").Data.Buildings)
 local Species = require(ReplicatedStorage.Shared.Data.Species)
 local Eggs = require(ReplicatedStorage.Shared.Data.Eggs)
+local Premium = require(ReplicatedStorage.Shared.Data.Premium)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Window = require(script.Parent.Parent.Classes.Window)
 
 local player = Players.LocalPlayer
@@ -16,6 +18,7 @@ local gui, panel, list, template
 local current -- nome da placa com o menu aberto
 local currentPart -- a placa em si
 local Inventory -- InventoryController
+local Premium_ -- PremiumController
 
 local function remote()
 	return ReplicatedStorage.Remotes.Build
@@ -89,6 +92,16 @@ open = function(slot: BasePart)
 			local egg = Inventory.eggs[uid]
 			if not egg then continue end
 			dragonItem(Eggs.tiers[egg.tier].name, if i == 1 then "Hatching · take out" else "Queued #" .. i .. " · take out", i, act("take", uid))
+			local key = Premium.rushKey(egg.tier) -- item de Robux "chocar agora"
+			local have = Inventory.items[key] or 0
+			if i == 1 and have > 0 then
+				dragonItem("Use Hatch now", "x" .. have, i, act("rush", uid))
+			elseif i == 1 and Config.premiumShop then -- não tem: compra (cai no inventário e a linha vira "Use")
+				dragonItem("Hatch now", "R$ " .. Premium.products[key].robux, i, function()
+					local ok, err = Premium_.Buy(key)
+					if not ok then flash(err or "Error") end
+				end)
+			end
 		end
 		local free = 0
 		for uid, egg in Inventory.eggs do
@@ -157,6 +170,7 @@ end
 
 function M.Init(all)
 	Inventory = all.InventoryController
+	Premium_ = all.PremiumController
 end
 
 function M.Start()

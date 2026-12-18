@@ -10,7 +10,8 @@ local Elements = require(ReplicatedStorage.Shared.Data.Elements)
 local Economy = require(ReplicatedStorage.Shared.Data.Economy)
 local Config = require(ReplicatedStorage.Shared.Config)
 
-local BUTTONS = { "InventoryButton", "TroopsButton", "SettingsButton" } -- ordem da esquerda pra direita / de cima pra baixo
+local BUTTONS = { "InventoryButton", "TroopsButton", "SettingsButton" } -- direita: ordem da esquerda pra direita / de cima pra baixo
+local LEFT = { "ShopButton", "PremiumButton", "UpgradesButton" } -- esquerda, meio da tela (lojas/progresso; depois Premium, Pass, Quests)
 local GAP = 68 -- px entre os botões
 
 local player = Players.LocalPlayer
@@ -96,6 +97,18 @@ function M.Start()
 			end
 			b.Hint.Visible = input == Enum.PreferredInput.Gamepad
 			b.Hint.Image = UserInputService:GetImageForKeyCode(Config.gamepadShortcuts[name])
+		end
+		-- grupo da esquerda: coluna no meio da esquerda em todo dispositivo (longe do analógico do celular)
+		hud.PremiumButton.Visible = Config.premiumShop -- loja de Robux: por enquanto só no Studio
+		local shown = {}
+		for _, name in LEFT do
+			if hud[name].Visible then table.insert(shown, name) end -- Premium some fora do Studio
+		end
+		for i, name in shown do
+			local b = hud[name]
+			b.AnchorPoint = Vector2.new(0, 0.5)
+			b.Position = UDim2.new(0, 14, 0.5, (i - (#shown + 1) / 2) * GAP)
+			b.Hint.Visible = false -- sem atalho no controle (navega com o analógico)
 		end
 	end
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
