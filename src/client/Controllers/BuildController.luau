@@ -88,16 +88,24 @@ open = function(slot: BasePart)
 			end
 		end
 		local queue = string.split(slot:GetAttribute("EggQueue") or "", ",")
+		local hatching = slot:GetAttribute("HatchSlots") or 1 -- os N primeiros chocam ao mesmo tempo
 		for i, uid in queue do
 			local egg = Inventory.eggs[uid]
 			if not egg then continue end
-			dragonItem(Eggs.tiers[egg.tier].name, if i == 1 then "Hatching · take out" else "Queued #" .. i .. " · take out", i, act("take", uid))
-			local key = Premium.rushKey(egg.tier) -- item de Robux "chocar agora"
+			local name = Eggs.tiers[egg.tier].name
+			if i > hatching then
+				dragonItem(name, "Queued #" .. (i - hatching) .. " · take out", i * 2, act("take", uid))
+				continue
+			end
+			local left = egg.startedAt and egg.startedAt + Eggs.tiers[egg.tier].hatch - egg.progress - workspace:GetServerTimeNow()
+			local time = if left then string.format("%d:%02d", math.max(left, 0) // 60, math.max(left, 0) % 60) else ""
+			dragonItem(name, "Hatching " .. time .. " · take out", i * 2, act("take", uid))
+			local key = Premium.rushKey(egg.tier) -- item de Robux "chocar agora": a pessoa escolhe o ovo
 			local have = Inventory.items[key] or 0
-			if i == 1 and have > 0 then
-				dragonItem("Use Hatch now", "x" .. have, i, act("rush", uid))
-			elseif i == 1 and Config.premiumShop then -- não tem: compra (cai no inventário e a linha vira "Use")
-				dragonItem("Hatch now", "R$ " .. Premium.products[key].robux, i, function()
+			if have > 0 then
+				dragonItem("↳ Use Hatch now", "x" .. have, i * 2 + 1, act("rush", uid))
+			elseif Config.premiumShop then -- não tem: compra (cai no inventário e a linha vira "Use")
+				dragonItem("↳ Hatch now", "R$ " .. Premium.products[key].robux, i * 2 + 1, function()
 					local ok, err = Premium_.Buy(key)
 					if not ok then flash(err or "Error") end
 				end)
@@ -108,8 +116,8 @@ open = function(slot: BasePart)
 			if egg.incubator then continue end
 			free += 1
 			local name = Eggs.tiers[egg.tier].name
-			dragonItem(name, "Hatch now", 10 + free * 2, act("hatch", uid))
-			if queue[1] ~= "" then dragonItem(name, "Add to queue", 11 + free * 2, act("queue", uid)) end
+			dragonItem(name, "Hatch now", 100 + free * 2, act("hatch", uid))
+			if queue[1] ~= "" then dragonItem(name, "Add to queue", 101 + free * 2, act("queue", uid)) end
 		end
 		if free == 0 and queue[1] == "" then dragonItem("No eggs", "", 0) end
 	end

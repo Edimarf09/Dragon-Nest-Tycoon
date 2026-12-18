@@ -1,11 +1,14 @@
 -- Ovos e incubadoras. O ovo guarda só a raridade; a espécie é sorteada ao chocar.
--- Save: eggs[uid] = { tier, source, progress (s já chocados), incubator = placa? }
---       incubators[placa] = { queue = { uid, ... }, startedAt = os.time() }  (queue[1] é o que está chocando)
--- O timer é real (conta offline): terminou → vira dragão no inventário e o próximo da fila começa.
--- Fila: 1 ovo (Eggs.queueBase) + upgrade incubatorQueue. Ovo que sai da frente zera o progresso,
--- a não ser com o upgrade keepEggProgress.
--- Remote Hatch(action, placa, uid): "hatch" (choca agora: vai pra frente) | "queue" (fim da fila) | "take" (tira).
--- Pro client: placa.EggQueue = "uid,uid" e no modelo CycleStart/CycleTime (barra do StationBarController).
+-- Save: eggs[uid] = { tier, source, progress (s já chocados), incubator = placa?, startedAt = os.time()? }
+--       incubators[placa] = { queue = { uid, ... } }
+-- Os N primeiros da lista estão CHOCANDO ao mesmo tempo (N = 1 + passes hatchSlots), cada um com o
+-- seu startedAt; o resto espera na fila (Eggs.queueBase + upgrade de ouro incubatorQueue + passe +10).
+-- O timer é real (conta offline): terminou → vira dragão e o próximo da fila começa quando a vaga abriu.
+-- Ovo que para de chocar zera o progresso, a não ser com o passe keepEggProgress.
+-- Remote Hatch(action, placa, uid): "hatch" (vai pra frente) | "queue" (fim da fila) | "take" (tira)
+--   | "rush" (gasta o item Hatch now nesse ovo chocando).
+-- Pro client: placa.EggQueue = "uid,uid", placa.HatchSlots = N e no modelo CycleStart/CycleTime do
+-- que termina primeiro (barra do StationBarController).
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,8 +36,13 @@ local function upgrade(player, id): number
 	return (PlayerData.Get(player, "upgrades." .. id) or 0) + PremiumService.Bonus(player, id)
 end
 
+-- quantos chocam ao mesmo tempo / quantos cabem no total (chocando + fila)
+local function slots(player): number
+	return 1 + upgrade(player, "hatchSlots")
+end
+
 local function capacity(player): number
-	return Eggs.queueBase + upgrade(player, "incubatorQueue")
+	return slots(player) + Eggs.queueBase + upgrade(player, "incubatorQueue")
 end
 
 local function hatchTime(egg): number
@@ -110,39 +118,39 @@ local function publish(player: Player, slotName: string)
 	local inc = PlayerData.Get(player, "incubators." .. slotName)
 	local queue = inc and inc.queue or {}
 	slot.part:SetAttribute("EggQueue", if #queue > 0 then table.concat(queue, ",") else nil)
+	slot.part:SetAttribute("HatchSlots", slots(player))
 	local model = slot.plot.model:FindFirstChild("Buildings") and slot.plot.model.Buildings:FindFirstChild(slotName)
 	if not model then return end
-	local egg = queue[1] and PlayerData.Get(player, "eggs." .. queue[1])
-	if egg then
-		local elapsed = os.time() - inc.startedAt + egg.progress
-		model:SetAttribute("CycleStart", workspace:GetServerTimeNow() - elapsed)
-		model:SetAttribute("CycleTime", hatchTime(egg))
+	local soonest, left = nil, math.huge -- a barra mostra o que termina primeiro
+	for i = 1, math.min(slots(player), #queue) do
+		local egg = PlayerData.Get(player, "eggs." .. queue[i])
+		local l = egg.startedAt and egg.startedAt + hatchTime(egg) - egg.progress - os.time()
+		if l and l < left then soonest, left = egg, l end
+	end
+	if soonest then
+		model:SetAttribute("CycleStart", workspace:GetServerTimeNow() - (hatchTime(soonest) - left))
+		model:SetAttribute("CycleTime", hatchTime(soonest))
 	else
 		model:SetAttribute("CycleStart", nil)
 	end
 end
 
--- ovo sai da frente (ou da incubadora): guarda o progresso só com o upgrade
-local function pauseFront(player, inc)
-	local uid = inc.queue[1]
-	if not uid then return end
-	local egg = PlayerData.Get(player, "eggs." .. uid)
-	local keep = upgrade(player, "keepEggProgress") > 0
-	egg.progress = if keep then os.time() - inc.startedAt + egg.progress else 0
-	PlayerData.Set(player, "eggs." .. uid, egg)
+-- ovo para de chocar: guarda o progresso só com o passe keepEggProgress
+local function pause(player, egg)
+	if not egg.startedAt then return end
+	egg.progress = if upgrade(player, "keepEggProgress") > 0 then os.time() - egg.startedAt + egg.progress else 0
+	egg.startedAt = nil
 end
 
-local function save(player, slotName, inc)
+-- grava a incubadora e acerta quem choca: os N primeiros chocam (começam em `now`), o resto pausa
+local function save(player, slotName, inc, now: number?)
+	local n = slots(player)
 	for i, uid in inc.queue do
 		local egg = PlayerData.Get(player, "eggs." .. uid)
-		if egg.incubator ~= slotName then
-			egg.incubator = slotName
-			PlayerData.Set(player, "eggs." .. uid, egg)
-		end
-		if i > 1 and upgrade(player, "keepEggProgress") == 0 and egg.progress ~= 0 then
-			egg.progress = 0
-			PlayerData.Set(player, "eggs." .. uid, egg)
-		end
+		egg.incubator = slotName
+		if i <= n and not egg.startedAt then egg.startedAt = now or os.time() end
+		if i > n then pause(player, egg) end
+		PlayerData.Set(player, "eggs." .. uid, egg) -- espelho do client
 	end
 	PlayerData.Set(player, "incubators." .. slotName, if #inc.queue > 0 then inc else nil)
 	publish(player, slotName)
@@ -152,8 +160,8 @@ end
 local function release(player, uid)
 	local egg = PlayerData.Get(player, "eggs." .. uid)
 	if not egg then return end
+	pause(player, egg)
 	egg.incubator = nil
-	if upgrade(player, "keepEggProgress") == 0 then egg.progress = 0 end
 	PlayerData.Set(player, "eggs." .. uid, egg)
 end
 
@@ -166,12 +174,10 @@ local actions = {}
 
 function actions.hatch(player, slotName, uid, egg, inc)
 	local at = table.find(inc.queue, uid)
-	if at == 1 then return false, "already hatching" end
+	if at and at <= slots(player) then return false, "already hatching" end
 	if egg.incubator and egg.incubator ~= slotName then return false, "egg is in another incubator" end
-	pauseFront(player, inc)
 	if at then table.remove(inc.queue, at) end
-	table.insert(inc.queue, 1, uid)
-	inc.startedAt = os.time()
+	table.insert(inc.queue, 1, uid) -- o último que chocava volta pra fila (save pausa)
 	while #inc.queue > capacity(player) do -- sem espaço: o último volta pro inventário
 		release(player, table.remove(inc.queue))
 	end
@@ -182,27 +188,26 @@ function actions.queue(player, slotName, uid, egg, inc)
 	if egg.incubator then return false, "egg already in an incubator" end
 	if #inc.queue >= capacity(player) then return false, "queue full" end
 	table.insert(inc.queue, uid)
-	if #inc.queue == 1 then inc.startedAt = os.time() end
 	return true
 end
 
 function actions.take(player, slotName, uid, egg, inc)
 	local at = table.find(inc.queue, uid)
 	if not at then return false, "not in this incubator" end
-	if at == 1 then pauseFront(player, inc) end
 	table.remove(inc.queue, at)
 	release(player, uid)
-	if at == 1 then inc.startedAt = os.time() end
 	return true
 end
 
--- gasta 1 item "chocar agora" (comprado com Robux) no ovo chocando: termina já
+-- gasta 1 item "chocar agora" (comprado com Robux) no ovo escolhido, que precisa estar chocando
 function actions.rush(player, slotName, uid, egg, inc)
-	if inc.queue[1] ~= uid then return false, "egg is not hatching" end
+	local at = table.find(inc.queue, uid)
+	if not (at and at <= slots(player) and egg.startedAt) then return false, "egg is not hatching" end
 	local key = Premium.rushKey(egg.tier)
 	if (PlayerData.Get(player, "items." .. key) or 0) < 1 then return false, "no Hatch now item" end
 	PlayerData.Increment(player, "items." .. key, -1)
-	inc.startedAt = os.time() - hatchTime(egg) + egg.progress
+	egg.startedAt = os.time() - hatchTime(egg) + egg.progress
+	PlayerData.Set(player, "eggs." .. uid, egg)
 	return true
 end
 
@@ -216,21 +221,34 @@ local function step(player: Player)
 			PlayerData.Remove(player, "incubators." .. slotName)
 			continue
 		end
-		local changed = false
-		while inc.queue[1] do
-			local egg = PlayerData.Get(player, "eggs." .. inc.queue[1])
-			local finish = inc.startedAt + hatchTime(egg) - egg.progress
-			if finish > os.time() then break end
+		local changed, now = false, os.time()
+		while true do -- choca o que terminou, do que terminou antes pro depois (offline encadeia certo)
+			local best, bestFinish
+			for i = 1, math.min(slots(player), #inc.queue) do
+				local egg = PlayerData.Get(player, "eggs." .. inc.queue[i])
+				local f = egg.startedAt and egg.startedAt + hatchTime(egg) - egg.progress
+				if f and f <= now and (not bestFinish or f < bestFinish) then best, bestFinish = i, f end
+			end
+			if not best then break end
+			local egg = PlayerData.Get(player, "eggs." .. inc.queue[best])
 			local species, traits = M.RollSpecies(egg.tier), M.RollTraits(false)
 			InventoryService.AddDragon(player, species, traits)
 			if player.Parent then
 				notify:FireClient(player, "Hatched: " .. Species[species].name .. " " .. string.rep("★", Eggs.stars(traits)) .. (if traits.shiny then " ✨ SHINY!" else ""))
 			end
-			PlayerData.Remove(player, "eggs." .. table.remove(inc.queue, 1))
-			inc.startedAt = finish -- o próximo começa quando o anterior terminou (offline também)
+			PlayerData.Remove(player, "eggs." .. table.remove(inc.queue, best))
+			save(player, slotName, inc, bestFinish) -- quem entrou na vaga começa quando ela abriu
 			changed = true
 		end
-		if changed then save(player, slotName, inc) end
+		if changed or not inc.queue[1] then continue end
+		if inc.startedAt then -- save antigo (1 por vez): o tempo vai pro ovo
+			PlayerData.Get(player, "eggs." .. inc.queue[1]).startedAt, inc.startedAt = inc.startedAt, nil
+			save(player, slotName, inc)
+			continue
+		end
+		for i = 1, math.min(slots(player), #inc.queue) do -- comprou passe agora: vaga nova começa a chocar
+			if not PlayerData.Get(player, "eggs." .. inc.queue[i]).startedAt then save(player, slotName, inc) break end
+		end
 	end
 end
 
@@ -255,7 +273,7 @@ function M.Init(all)
 		local egg = PlayerData.Get(player, "eggs." .. uid)
 		if not egg then return false, "no such egg" end
 		step(player) -- fecha o que já terminou antes de mexer
-		local inc = PlayerData.Get(player, "incubators." .. slotName) or { queue = {}, startedAt = os.time() }
+		local inc = PlayerData.Get(player, "incubators." .. slotName) or { queue = {} }
 		local ok, err = actions[action](player, slotName, uid, egg, inc)
 		if ok then save(player, slotName, inc) end
 		if ok and action == "rush" then step(player) end

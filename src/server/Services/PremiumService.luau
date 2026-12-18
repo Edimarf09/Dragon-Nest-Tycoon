@@ -17,7 +17,14 @@ local HatchService, EconomyService
 local owned = {} -- [Player] = { [passKey] = true }
 local restricted = {} -- [Player] = true: país que bloqueia item aleatório pago
 
--- bônus que os passes dão (incubatorQueue, keepEggProgress, altarCap)
+-- marca o passe como do jogador; pacote (includes) marca também as partes
+local function give(player: Player, key: string)
+	owned[player] = owned[player] or {}
+	owned[player][key] = true
+	for _, part in Premium.passes[key].includes or {} do owned[player][part] = true end
+end
+
+-- bônus que os passes dão (hatchSlots, incubatorQueue, keepEggProgress, altarCap)
 function M.Bonus(player: Player, id: string): number
 	local n = 0
 	for key in owned[player] or {} do
@@ -66,12 +73,14 @@ function actions.buy(player, key)
 	if not def then return false, "invalid" end
 	if blocked(player, def) then return false, "not available in your region" end
 	if pass and M.Has(player, key) then return false, "already owned" end
+	for _, part in pass and pass.includes or {} do -- pacote: tem alguma parte → compra só o que falta
+		if M.Has(player, part) then return false, "already owned" end
+	end
 	if def.id ~= 0 then return "prompt" end -- client abre a janela do Roblox
 	if not RunService:IsStudio() then return false, "not available yet" end
 	-- Studio + id 0: simula a compra
 	if pass then
-		owned[player] = owned[player] or {}
-		owned[player][key] = true
+		give(player, key)
 		return true
 	end
 	return grant(player, key)
@@ -82,7 +91,7 @@ local function loadPasses(player: Player)
 	for key, def in Premium.passes do
 		if def.id ~= 0 then
 			local ok, has = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, def.id)
-			if ok and has then owned[player][key] = true end
+			if ok and has then give(player, key) end
 		end
 	end
 	local ok, policy = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
@@ -122,7 +131,7 @@ function M.Init(all)
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
 		if not bought then return end
 		for key, def in Premium.passes do
-			if def.id == passId then owned[player] = owned[player] or {} owned[player][key] = true end
+			if def.id == passId then give(player, key) end
 		end
 	end)
 end

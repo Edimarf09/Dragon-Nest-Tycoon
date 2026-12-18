@@ -35,8 +35,8 @@ local Eggs = {
 	shinyParentChance = 0.01,
 	shinyPower = 2,
 
-	-- incubadora: 1 ovo por vez; upgrades (Shared.Data.Upgrades) aumentam a fila e mantêm o progresso
-	queueBase = 1,
+	-- incubadora: ovos esperando na fila (fora os que chocam). Upgrade de ouro +5, passe +10
+	queueBase = 5,
 }
 
 -- chances de cada espécie num ovo dessa raridade, com os tipos do boss da vez pesando cycleWeight.

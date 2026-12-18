@@ -4,11 +4,14 @@
 local Premium = {
 	-- game passes (compra única; dono consultado no MarketplaceService, não vai pro save)
 	passes = {
-		incubatorPlus1 = { name = "Incubator queue +1", robux = 99, id = 0, order = 1, grants = { incubatorQueue = 1 } },
-		incubatorPlus2 = { name = "Incubator queue +2", robux = 199, id = 0, order = 2, grants = { incubatorQueue = 1 } },
-		keepEggProgress = { name = "Keep egg progress", robux = 149, id = 0, order = 3, grants = { keepEggProgress = 1 } },
-		goldX2 = { name = "Gold x2", robux = 299, id = 0, order = 4 },
-		altarPlus1 = { name = "+1 troop on the altar", robux = 249, id = 0, order = 5, grants = { altarCap = 1 } },
+		-- incubadora: chocar mais ovos AO MESMO TEMPO (todas as incubadoras). Pacote = +1 e +2 juntos
+		hatchPlus1 = { name = "Hatch +1 egg at once", robux = 99, id = 0, order = 1, grants = { hatchSlots = 1 } },
+		hatchPlus2 = { name = "Hatch +2 eggs at once", robux = 199, id = 0, order = 2, grants = { hatchSlots = 2 } },
+		hatchBundle = { name = "Hatch +3 eggs at once (bundle)", robux = 250, id = 0, order = 3, includes = { "hatchPlus1", "hatchPlus2" } },
+		queuePlus10 = { name = "Incubator queue +10", robux = 199, id = 0, order = 4, grants = { incubatorQueue = 10 } },
+		keepEggProgress = { name = "Keep egg progress", robux = 149, id = 0, order = 5, grants = { keepEggProgress = 1 } },
+		goldX2 = { name = "Gold x2", robux = 299, id = 0, order = 6 },
+		altarPlus1 = { name = "+1 troop on the altar", robux = 249, id = 0, order = 7, grants = { altarCap = 1 } },
 	},
 	-- developer products (compra repetida; ProcessReceipt com PurchaseId salvo = nunca entrega 2x)
 	products = {
