@@ -4,7 +4,8 @@
 --   T:Invoke("egg", "rare")        -- dá um ovo pro 1º jogador (common/uncommon/rare)
 --   T:Invoke("bossNow")            -- boss mundial nasce agora
 --   T:Invoke("killBoss")           -- mata o boss com o crédito pro 1º jogador (testa drop e o próximo ciclo)
---   T:Invoke("gold", 5000)         -- soma ouro
+--   T:Invoke("gold", 5000)         -- soma ouro (direto, sem bônus)
+--   T:Invoke("earn", "gold", 5)    -- ganho do jogo: passa pela fórmula (upgrades, passes, buffs)
 --   T:Invoke("upgrade", "incubatorQueue", 2)  -- põe um upgrade no nível (ex.: fila da incubadora)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -35,6 +36,12 @@ end
 
 function commands.gold(player, amount)
 	return services.EconomyService.AddGold(player, amount or 1000)
+end
+
+function commands.earn(player, kind, amount)
+	local got = services.EconomyService.Earn(player, kind or "gold", amount or 5)
+	local total, base = services.EconomyService.Multiplier(player, kind or "gold")
+	return `entregou {got} (x{total}, base x{base}) base/min={services.EconomyService.BaseRate(player, kind or "gold")}`
 end
 
 function commands.upgrade(player, id, level)

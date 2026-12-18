@@ -183,14 +183,13 @@ local function kill(victim, killer)
 		local gap = level(owner) - level(plotOwner) -- invasor bem mais alto → parte dele cai até 50%
 		local share = Economy.invaderShareBase
 			- (Economy.invaderShareBase - Economy.invaderShareMin) * math.clamp(gap / Economy.invaderLevelGap, 0, 1)
-		EconomyService.AddGold(plotOwner, math.floor(gold * (1 - share)))
-		EconomyService.AddXp(plotOwner, math.floor(xp * Economy.ownerXpShare))
+		EconomyService.Earn(plotOwner, "gold", gold * (1 - share))
+		EconomyService.Earn(plotOwner, "xp", xp * Economy.ownerXpShare)
 		gold, xp = gold * share, xp * Economy.invaderXpShare
 	end
 	if owner.Parent then
-		local goldMult = (1 + EconomyService.UpgradeBonus(owner, "goldPerKill")) * (if PremiumService.Has(owner, "goldX2") then 2 else 1)
-		EconomyService.AddGold(owner, math.floor(gold * goldMult))
-		EconomyService.AddXp(owner, math.floor(xp * (1 + EconomyService.UpgradeBonus(owner, "xpPerKill"))))
+		EconomyService.Earn(owner, "gold", gold)
+		EconomyService.Earn(owner, "xp", xp)
 		if PlayerData.IsLoaded(owner) then PlayerData.Increment(owner, "stats.kills", 1) end
 		if victim.kind then HatchService.RollDrop(owner, victim.kind) end -- quem matou leva o ovo
 	end

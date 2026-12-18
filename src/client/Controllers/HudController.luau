@@ -30,6 +30,12 @@ function M.Start()
 	local function updateGold()
 		xpBar.GoldBox.Inner.Amount.Text = tostring(player:GetAttribute("Gold") or 0)
 	end
+	local function updateRate() -- ganho/min medido no servidor (EconomyService)
+		local g = player:GetAttribute("GoldPerMin") or 0
+		xpBar.GoldBox.Rate.Text = if g > 0 then "+" .. g .. "/min" else ""
+	end
+	player:GetAttributeChangedSignal("GoldPerMin"):Connect(updateRate)
+	updateRate()
 	local function updateXp()
 		local level, have, need = Levels.fromXp(player:GetAttribute("Xp") or 0)
 		xpBar.LevelBox.Inner.Level.Text = tostring(level)

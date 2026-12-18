@@ -75,7 +75,7 @@ function actions.build(player, slot, id)
 	-- XP cheio só na 1ª vez de cada tipo (demolir e reconstruir não vira fábrica de XP)
 	local first = not PlayerData.Get(player, "builtOnce." .. id)
 	PlayerData.Set(player, "builtOnce." .. id, true)
-	EconomyService.AddXp(player, if first then def.xp else math.floor(def.xp * Buildings.repeatXp))
+	EconomyService.Earn(player, "xp", if first then def.xp else def.xp * Buildings.repeatXp)
 	slot:place(id)
 	return true
 end
