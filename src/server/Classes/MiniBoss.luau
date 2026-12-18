@@ -1,4 +1,4 @@
--- Mini boss dos vértices. Herda Entity + chance de dropar ovo e vértice onde vive.
+-- Mini boss dos vértices. Herda Entity + vértice onde vive.
 local Mobs = require(game.ReplicatedStorage.Shared.Data.Mobs)
 local Entity = require(script.Parent.Entity)
 
@@ -9,7 +9,6 @@ function MiniBoss.new(vertex: number, stats)
 	stats = stats or Mobs.miniBoss
 	local self = setmetatable(Entity.new(stats, { "neutral" }), MiniBoss)
 	self.vertex = vertex
-	self.eggDropChance = stats.eggDropChance
 	return self
 end
 

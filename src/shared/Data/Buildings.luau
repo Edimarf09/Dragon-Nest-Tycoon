@@ -4,7 +4,7 @@
 -- station = classe da estação (Classes/<Nome>Station) quando a construção é um timer; cycle = segundos.
 -- cost = ouro. xp = XP da 1ª vez que constrói esse tipo; as próximas dão xp * repeatXp (anti-exploit).
 -- Números provisórios.
-return {
+local M = {
 	repeatXp = 0.1, -- construir de novo um tipo já construído
 	demolishRefund = 0.5, -- demolir devolve metade do ouro (menos do que custou: não vira loop)
 
@@ -15,11 +15,22 @@ return {
 	},
 
 	list = {
-		fireNest = { name = "Fire Nest", slot = "altar", cost = 250, xp = 100, order = 1, element = "fire", station = "nest", cycle = 8 },
-		waterNest = { name = "Water Nest", slot = "altar", cost = 250, xp = 100, order = 2, element = "water", station = "nest", cycle = 8 },
-		airNest = { name = "Air Nest", slot = "altar", cost = 250, xp = 100, order = 3, element = "air", station = "nest", cycle = 8 },
-		earthNest = { name = "Earth Nest", slot = "altar", cost = 250, xp = 100, order = 4, element = "earth", station = "nest", cycle = 8 },
-		incubator = { name = "Incubator", slot = "breeding", cost = 100, xp = 50, order = 10 },
-		breedingNest = { name = "Breeding Nest", slot = "breeding", cost = 400, xp = 150, order = 11 },
+		incubator = { name = "Incubator", slot = "breeding", cost = 100, xp = 50, order = 100, station = "incubator" },
+		breedingNest = { name = "Breeding Nest", slot = "breeding", cost = 400, xp = 150, order = 101 },
 	},
 }
+
+-- 1 ninho por tipo de básico (fireNest, ghostNest...): preço e XP pela raridade da espécie
+local Species = require(script.Parent.Species)
+local Elements = require(script.Parent.Elements)
+local NEST = { common = { cost = 250, xp = 100 }, uncommon = { cost = 600, xp = 200 }, rare = { cost = 1500, xp = 400 } }
+for i, element in Elements.list do
+	local sp = Species[element]
+	local tier = NEST[sp.rarity]
+	M.list[element .. "Nest"] = {
+		name = (sp.name:gsub(" Dragon", "")) .. " Nest", slot = "altar", cost = tier.cost, xp = tier.xp,
+		order = i, element = element, station = "nest", cycle = 8,
+	}
+end
+
+return M

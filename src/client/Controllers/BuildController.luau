@@ -7,12 +7,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Buildings = require(ReplicatedStorage:WaitForChild("Shared").Data.Buildings)
 local Species = require(ReplicatedStorage.Shared.Data.Species)
+local Eggs = require(ReplicatedStorage.Shared.Data.Eggs)
 local Window = require(script.Parent.Parent.Classes.Window)
 
 local player = Players.LocalPlayer
 local M = {}
 local gui, panel, list, template
 local current -- nome da placa com o menu aberto
+local currentPart -- a placa em si
 local Inventory -- InventoryController
 
 local function remote()
@@ -47,7 +49,7 @@ end
 
 local open
 open = function(slot: BasePart)
-	current = slot.Name
+	current, currentPart = slot.Name, slot
 	local built = slot:GetAttribute("Building")
 	local kind = slot:GetAttribute("Kind")
 	for _, item in list:GetChildren() do
@@ -75,6 +77,28 @@ open = function(slot: BasePart)
 		end
 		if here then dragonItem("Remove dragon", "", 100, assign(nil)) end
 		if count == 0 then dragonItem("No " .. def.element .. " dragon", "", 0) end
+	elseif built == "incubator" then -- fila da incubadora + ovos livres do inventário
+		local function act(action, uid)
+			return function()
+				local ok, err = ReplicatedStorage.Remotes.Hatch:InvokeServer(action, slot.Name, uid)
+				if not ok then flash(err or "Error") else task.defer(open, slot) end
+			end
+		end
+		local queue = string.split(slot:GetAttribute("EggQueue") or "", ",")
+		for i, uid in queue do
+			local egg = Inventory.eggs[uid]
+			if not egg then continue end
+			dragonItem(Eggs.tiers[egg.tier].name, if i == 1 then "Hatching · take out" else "Queued #" .. i .. " · take out", i, act("take", uid))
+		end
+		local free = 0
+		for uid, egg in Inventory.eggs do
+			if egg.incubator then continue end
+			free += 1
+			local name = Eggs.tiers[egg.tier].name
+			dragonItem(name, "Hatch now", 10 + free * 2, act("hatch", uid))
+			if queue[1] ~= "" then dragonItem(name, "Add to queue", 11 + free * 2, act("queue", uid)) end
+		end
+		if free == 0 and queue[1] == "" then dragonItem("No eggs", "", 0) end
 	end
 	panel.Demolish.Visible = built ~= nil
 	panel.Title.Text = if built then Buildings.list[built].name else "Build"
@@ -159,6 +183,9 @@ function M.Start()
 		if current and request("demolish", current) then close() end
 	end)
 	panel.Close.Activated:Connect(close)
+	Inventory.OnChanged(function() -- chegou ovo/dragão (ou chocou): atualiza o menu aberto
+		if current and gui.Enabled then open(currentPart) end
+	end)
 
 	local plotIndex = player:GetAttribute("PlotIndex")
 	if plotIndex then

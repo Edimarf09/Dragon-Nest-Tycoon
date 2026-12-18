@@ -7,11 +7,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared").Data
 local Species = require(Shared.Species)
 local Elements = require(Shared.Elements)
 local Buildings = require(Shared.Buildings)
+local Eggs = require(Shared.Eggs)
 local Window = require(script.Parent.Parent.Classes.Window)
 
 local player = Players.LocalPlayer
 local M = {}
 M.dragons = {} -- [uid] = { species, obtainedAt } (espelho)
+M.eggs = {} -- [uid] = { tier, progress, incubator? } (espelho)
 local listeners = {}
 
 function M.OnChanged(fn)
@@ -54,10 +56,22 @@ function M.Start()
 			item.Visible = true
 			item.Parent = panel.List
 		end
+		for uid, egg in M.eggs do
+			local tier = Eggs.tiers[egg.tier]
+			local item = template:Clone()
+			item.Name = uid
+			item.LayoutOrder = 1000 -- ovos depois dos dragões
+			item.ItemName.Text = tier.name
+			item.Color.BackgroundColor3 = tier.color
+			item.Where.Text = if egg.incubator then "Incubator" else "Free"
+			item.Visible = true
+			item.Parent = panel.List
+		end
 	end
 
-	local function set(dragons)
-		M.dragons = dragons or {}
+	local function set(inv)
+		M.dragons = inv.dragons or {}
+		M.eggs = inv.eggs or {}
 		if panel.Visible then rebuild() end
 		for _, fn in listeners do task.spawn(fn) end
 	end
@@ -78,7 +92,7 @@ function M.Start()
 	end)
 
 	-- 1º dragão: sem nenhum dragão → escolhe um dos 4 comuns
-	if next(M.dragons) == nil then
+	if next(M.dragons) == nil and next(M.eggs) == nil then
 		local pick = gui:WaitForChild("StarterPick", math.huge)
 		Window.new(pick.Panel, { onClose = function() end }) -- obrigatório escolher: o B não fecha
 		pick.Enabled = true

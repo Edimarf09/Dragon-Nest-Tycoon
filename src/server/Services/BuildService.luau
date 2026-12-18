@@ -123,6 +123,12 @@ function actions.unlock(player, slot)
 	return true
 end
 
+-- placa do plot do player (pra outros serviços, ex.: HatchService)
+function M.GetSlot(player: Player, slotName: string)
+	local plot = PlotService.GetPlot(player)
+	return plot and slotsOf[plot] and slotsOf[plot][slotName]
+end
+
 -- 1º dragão: o ninho do elemento dele já vem construído (grátis) na 1ª placa livre do altar, com ele dentro
 function M.GiveStarterNest(player: Player, species: string, uid: string)
 	local plot = PlotService.GetPlot(player)

@@ -10,6 +10,6 @@ return {
 	},
 	looseMob = { maxHp = 120, damage = 9, xp = 3, gold = 5 }, -- soltos ao redor do centro
 	strongMob = { maxHp = 400, damage = 25, xp = 10, gold = 18 }, -- perto do centro, somem quando o boss nasce
-	miniBoss = { maxHp = 3000, damage = 60, xp = 80, gold = 150, eggDropChance = 0.05 },
-	worldBoss = { maxHp = 40000, damage = 150, xp = 600, gold = 1500, eggDropChance = 0.25 },
+	miniBoss = { maxHp = 3000, damage = 60, xp = 80, gold = 150 }, -- drop de ovo: Shared.Data.Eggs
+	worldBoss = { maxHp = 40000, damage = 150, xp = 600, gold = 1500 },
 }

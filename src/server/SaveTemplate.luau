@@ -10,11 +10,11 @@ return {
 
 	-- coleção. uid = string única (HttpService:GenerateGUID)
 	dragons = {}, -- [uid] = { species = "fire", obtainedAt = os.time() }
-	eggs = {}, -- [uid] = { species = "steam", source = "shop" | "boss" | "breed" | "robux" }
+	eggs = {}, -- [uid] = { tier = "common", source = "looseMob" | "worldBoss" | ..., progress = s, incubator = placa? }
 	album = {}, -- [speciesId] = true (espécies já descobertas)
 
 	-- ilha
-	incubators = {}, -- ["1"] = { eggUid = "...", readyAt = timestamp } (chave STRING: o ProfileStore não aceita array com buracos)
+	incubators = {}, -- [placa] = { queue = { uid, ... }, startedAt = os.time() } (HatchService)
 	breeding = nil, -- { parentA = uid, parentB = uid, readyAt = timestamp } ou nil
 	buildings = {}, -- [nome da placa] = { id = "fireNest", level = 1 }  (ex.: Altar1, Breeding2)
 	unlocked = {}, -- [nome da placa] = true: placas COMPRADAS (as grátis do começo não entram)

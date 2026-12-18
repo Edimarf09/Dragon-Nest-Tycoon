@@ -47,7 +47,7 @@ local hurtMobs = {} -- bichos que levaram dano neste tick (manda a vida no fim)
 local configs = {} -- [player] = { focus, regions = { [region] = true } }
 local attacks = {} -- [player] = { target, focus, regions, ends }
 local joinedAt, attackedSomeone, lastAttack, lastAttackOn = {}, {}, {}, {} -- lastAttackOn[player][userId]
-local EconomyService, PlotService
+local EconomyService, PlotService, HatchService
 
 -- remotes criados ao carregar o módulo (outros services podem spawnar bichos já no Init)
 local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
@@ -186,6 +186,7 @@ local function kill(victim, killer)
 		EconomyService.AddGold(owner, math.floor(gold))
 		EconomyService.AddXp(owner, math.floor(xp))
 		if PlayerData.IsLoaded(owner) then PlayerData.Increment(owner, "stats.kills", 1) end
+		if victim.kind then HatchService.RollDrop(owner, victim.kind) end -- quem matou leva o ovo
 	end
 	if victim.onDeath then victim.onDeath(victim) end
 end
@@ -406,6 +407,7 @@ end
 function M.Init(all)
 	EconomyService = all.EconomyService
 	PlotService = all.PlotService
+	HatchService = all.HatchService
 	-- quem acabou de entrar recebe tudo que já existe
 	sync.OnServerInvoke = function()
 		local out = {}
