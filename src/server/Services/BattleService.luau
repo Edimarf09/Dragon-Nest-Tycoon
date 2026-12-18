@@ -28,7 +28,7 @@ local TROOP_RANGE = 7 -- distância de ataque
 local TROOP_COOLDOWN = 1 -- s entre golpes
 local MOB_RANGE = 10
 local MOB_COOLDOWN = 1.5
-local ALTAR_CAP = 5 -- tropas em campo por plot (depois: Poleiro/game pass aumentam)
+local ALTAR_CAP = 5 -- tropas em campo por plot (+ upgrade de ouro altarCap + passes altarPlus)
 local ALTAR_INTERVAL = 1.5 -- s entre uma tropa e a próxima saindo do altar (upgrade futuro diminui)
 local PLOT_MOBS = 4 -- bichos na sacada
 local PLOT_MOB_RESPAWN = 5 -- s
@@ -80,7 +80,8 @@ end
 -- reserva uma vaga no altar; se estiver cheio, ESPERA na fila (yield). false = desistiu (plot solto).
 function M.reserve(plot): boolean
 	local altar = altarOf(plot)
-	local cap = ALTAR_CAP + (if plot.owner then PremiumService.Bonus(plot.owner, "altarCap") else 0) -- passe +1
+	local owner = plot.owner -- base 5 + upgrade de ouro (até +5) + passes (até +10)
+	local cap = ALTAR_CAP + (if owner then EconomyService.UpgradeBonus(owner, "altarCap") + PremiumService.Bonus(owner, "altarCap") else 0)
 	if altar.used >= cap then
 		table.insert(altar.queue, coroutine.running())
 		if not coroutine.yield() then return false end

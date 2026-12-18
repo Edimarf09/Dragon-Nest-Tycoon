@@ -11,18 +11,24 @@ local Premium = {
 		queuePlus10 = { name = "Incubator queue +10", robux = 199, id = 0, order = 4, grants = { incubatorQueue = 10 } },
 		keepEggProgress = { name = "Keep egg progress", robux = 149, id = 0, order = 5, grants = { keepEggProgress = 1 } },
 		goldX2 = { name = "Gold x2", robux = 299, id = 0, order = 6 },
-		altarPlus1 = { name = "+1 troop on the altar", robux = 249, id = 0, order = 7, grants = { altarCap = 1 } },
+		-- altar: mais tropas ao mesmo tempo (base 5, ouro +5, Robux +10). Pacotes incluem as partes
+		altarPlus1 = { name = "+1 troop on the altar", robux = 99, id = 0, order = 7, grants = { altarCap = 1 } },
+		altarPlus2 = { name = "+2 troops on the altar", robux = 199, id = 0, order = 8, grants = { altarCap = 2 } },
+		altarPlus3 = { name = "+3 troops on the altar", robux = 299, id = 0, order = 9, grants = { altarCap = 3 } },
+		altarPlus4 = { name = "+4 troops on the altar", robux = 399, id = 0, order = 10, grants = { altarCap = 4 } },
+		altarBundle123 = { name = "+6 troops (1+2+3 bundle)", robux = 499, id = 0, order = 11, includes = { "altarPlus1", "altarPlus2", "altarPlus3" } },
+		altarBundleAll = { name = "+10 troops (full bundle)", robux = 799, id = 0, order = 12, includes = { "altarPlus1", "altarPlus2", "altarPlus3", "altarPlus4" } },
 	},
 	-- developer products (compra repetida; ProcessReceipt com PurchaseId salvo = nunca entrega 2x)
 	products = {
-		gold1 = { name = "5,000 gold", robux = 49, id = 0, order = 10, gold = 5000, paidCurrency = true },
-		gold2 = { name = "30,000 gold", robux = 199, id = 0, order = 11, gold = 30000, paidCurrency = true },
-		rareEgg = { name = "Rare Egg", robux = 149, id = 0, order = 12, egg = "rare", randomItem = true },
+		gold1 = { name = "5,000 gold", robux = 49, id = 0, order = 20, gold = 5000, paidCurrency = true },
+		gold2 = { name = "30,000 gold", robux = 199, id = 0, order = 21, gold = 30000, paidCurrency = true },
+		rareEgg = { name = "Rare Egg", robux = 149, id = 0, order = 22, egg = "rare", randomItem = true },
 		-- chocar agora: vira ITEM no inventário (items.<chave>); gasta no menu da incubadora,
 		-- no ovo chocando da mesma raridade
-		rushCommon = { name = "Hatch now (Common)", robux = 15, id = 0, order = 13, item = true },
-		rushUncommon = { name = "Hatch now (Uncommon)", robux = 39, id = 0, order = 14, item = true },
-		rushRare = { name = "Hatch now (Rare)", robux = 79, id = 0, order = 15, item = true },
+		rushCommon = { name = "Hatch now (Common)", robux = 15, id = 0, order = 23, item = true },
+		rushUncommon = { name = "Hatch now (Uncommon)", robux = 39, id = 0, order = 24, item = true },
+		rushRare = { name = "Hatch now (Rare)", robux = 79, id = 0, order = 25, item = true },
 	},
 }
 
