@@ -1,4 +1,4 @@
--- Loja premium (Robux): passes e produtos (Shared.Data.Premium). Por enquanto só no Studio (Config.premiumShop).
+-- Loja premium (Robux): passes e produtos (Shared.Data.Premium). Liga/desliga em Config.premiumShop.
 -- Visual no editor: HUD.PremiumButton / PremiumPanel (Title, Tabs Passes/Boosts/Items, Grid de cards, Odds, Close)
 -- e ConfirmGui.ConfirmPanel (Title, Image, Desc, Odds, Buy, Cancel), numa ScreenGui por cima. Card: Classes/Card.
 -- O servidor (PremiumService) decide: compra simulada no Studio (id 0) ou "prompt" = abre a janela do Roblox.

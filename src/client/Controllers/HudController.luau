@@ -117,7 +117,7 @@ function M.Start()
 			b.Hint.Image = UserInputService:GetImageForKeyCode(Config.gamepadShortcuts[name])
 		end
 		-- grupo da esquerda: coluna no meio da esquerda em todo dispositivo (longe do analógico do celular)
-		hud.PremiumButton.Visible = Config.premiumShop -- loja de Robux: por enquanto só no Studio
+		hud.PremiumButton.Visible = Config.premiumShop -- loja de Robux (Config)
 		local shown = {}
 		for _, name in LEFT do
 			if hud[name].Visible then table.insert(shown, name) end -- Premium some fora do Studio

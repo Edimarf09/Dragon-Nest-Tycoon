@@ -1,10 +1,8 @@
 -- Configuração geral do jogo (client e servidor leem daqui). Números de economia/combate ficam em Data/.
-local RunService = game:GetService("RunService")
-
 return {
-	-- loja premium (Robux): por enquanto SÓ no Studio (compras simuladas). Liga no publicado quando os
-	-- passes/produtos existirem no Roblox (ids em Shared.Data.Premium).
-	premiumShop = RunService:IsStudio(),
+	-- loja premium (Robux): ligada (todos os produtos criados no Creator Hub, ids em Shared.Data.Premium).
+	-- false = esconde a loja, o botão do passe premium e o "comprar" da incubadora (ex.: emergência)
+	premiumShop = true,
 
 	-- tela: o jogo só roda deitado (celular travado na horizontal)
 	orientation = Enum.ScreenOrientation.LandscapeSensor,

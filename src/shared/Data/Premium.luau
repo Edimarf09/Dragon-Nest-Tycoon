@@ -1,5 +1,5 @@
 -- DT: loja premium (Robux). id = 0 → ainda não criado no Roblox: no STUDIO a compra é simulada
--- (o servidor entrega direto); no jogo publicado a loja só aparece quando Config.premiumShop liga.
+-- (o servidor entrega direto); no jogo publicado item com id = 0 é recusado.
 -- Preços em Robux PROVISÓRIOS.
 local Premium = {
 	-- PERMANENTES (compra única). TUDO é developer product UNLISTED (só compra pelo botão do jogo, que bloqueia
