@@ -3,21 +3,30 @@
 local Eggs = {
 	-- hatch = segundos chocando
 	tiers = {
+		-- anyElements = choca também espécies de 2 elementos (as outras raridades: só básicas)
 		common = { name = "Common Egg", hatch = 60, color = Color3.fromRGB(235, 230, 210) },
 		uncommon = { name = "Uncommon Egg", hatch = 300, color = Color3.fromRGB(90, 200, 120) },
-		rare = { name = "Rare Egg", hatch = 900, color = Color3.fromRGB(170, 110, 240) },
+		rare = { name = "Rare Egg", hatch = 900, color = Color3.fromRGB(60, 140, 255) },
+		epic = { name = "Epic Egg", hatch = 1800, color = Color3.fromRGB(160, 80, 240) },
+		legendary = { name = "Legendary Egg", hatch = 3600, color = Color3.fromRGB(255, 200, 50), anyElements = true },
+		mythic = { name = "Mythic Egg", hatch = 7200, color = Color3.fromRGB(255, 50, 50), anyElements = true },
 	},
 
 	-- drop por tipo de bicho (Shared.Data.Mobs): chance de cair 1 ovo e o peso de cada raridade
 	drops = {
 		plotMob = { chance = 0.005, tiers = { common = 1 } }, -- sacada: farm infinito, chance menor
 		looseMob = { chance = 0.01, tiers = { common = 1 } }, -- mini ilhas
-		miniBoss = { chance = 0.10, tiers = { uncommon = 0.85, rare = 0.15 } }, -- nunca comum
-		strongMob = { chance = 0.04, tiers = { uncommon = 0.7, rare = 0.3 } }, -- anel
+		miniBoss = { chance = 0.10, tiers = { uncommon = 0.80, rare = 0.17, epic = 0.03 } }, -- nunca comum
+		strongMob = { chance = 0.04, tiers = { uncommon = 0.65, rare = 0.30, epic = 0.05 } }, -- anel
 	},
 
-	-- boss mundial: todo participante ganha 1 ovo. Chance de raro = base + bonus * fração do dano dele.
-	worldBoss = { rareBase = 0.1, rareBonus = 0.6 },
+	-- boss mundial: todo participante ganha 1 ovo. A RARIDADE é sorteada aqui (o elemento do boss não muda
+	-- a raridade, só qual espécie sai dentro dela). peso = base × (1 + boost × fração do dano dele).
+	-- Sozinho (100% do dano): Mythic ≈ 0,45%. Dano pequeno: ≈ 0,1%.
+	worldBoss = {
+		base = { uncommon = 60, rare = 30, epic = 8, legendary = 1.9, mythic = 0.1 },
+		boost = { uncommon = 0, rare = 2, epic = 4, legendary = 5, mythic = 8 },
+	},
 
 	-- ao chocar: tipo do boss da vez pesa mais no sorteio da espécie (dentro da raridade do ovo)
 	cycleWeight = 2,
@@ -50,8 +59,8 @@ function Eggs.odds(tier: string, bossElements: { string }): { { any } }
 	local Species = require(script.Parent.Species)
 	local list, total = {}, 0
 	for id, sp in Species do
-		if sp.rarity == tier and #sp.elements == 1 then
-			local w = if table.find(bossElements, id) then Eggs.cycleWeight else 1
+		if sp.rarity == tier and Eggs.hatchable(sp) then
+			local w = Eggs.weight(sp, bossElements)
 			table.insert(list, { id, w })
 			total += w
 		end
@@ -59,6 +68,26 @@ function Eggs.odds(tier: string, bossElements: { string }): { { any } }
 	for _, e in list do e[2] = e[2] / total * 100 end
 	table.sort(list, function(a, b) return a[2] > b[2] or (a[2] == b[2] and a[1] < b[1]) end)
 	return list
+end
+
+-- espécie pode sair de ovo? (híbridos comuns só de cruzamento)
+function Eggs.hatchable(sp): boolean
+	return #sp.elements == 1 or Eggs.tiers[sp.rarity].anyElements == true
+end
+
+-- peso no sorteio da espécie: tem algum elemento do boss da vez = cycleWeight
+function Eggs.weight(sp, bossElements: { string }): number
+	for _, e in sp.elements do
+		if table.find(bossElements, e) then return Eggs.cycleWeight end
+	end
+	return 1
+end
+
+-- raridade do ovo do boss mundial. share = fração do dano total (0..1). Retorna { [tier] = peso }
+function Eggs.bossWeights(share: number): { [string]: number }
+	local w = {}
+	for tier, base in Eggs.worldBoss.base do w[tier] = base * (1 + Eggs.worldBoss.boost[tier] * share) end
+	return w
 end
 
 -- nome do ovo: "Rare Egg", "Fire Egg", "Fire Egg ★★★" (espécie/qualidade fixas = ovo de Robux)

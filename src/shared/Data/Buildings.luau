@@ -23,7 +23,7 @@ local M = {
 -- 1 ninho por tipo de básico (fireNest, ghostNest...): preço e XP pela raridade da espécie
 local Species = require(script.Parent.Species)
 local Elements = require(script.Parent.Elements)
-local NEST = { common = { cost = 250, xp = 100 }, uncommon = { cost = 600, xp = 200 }, rare = { cost = 1500, xp = 400 } }
+local NEST = { common = { cost = 250, xp = 100 }, uncommon = { cost = 600, xp = 200 }, rare = { cost = 1500, xp = 400 }, epic = { cost = 4000, xp = 800 } }
 for i, element in Elements.list do
 	local sp = Species[element]
 	local tier = NEST[sp.rarity]

@@ -83,8 +83,19 @@ function M.Track(player: Player, stat: string, n: number)
 	end
 	for name, periods in PlayerData.Get(player, "quests") do
 		if name == "pass" and not seasonOn then continue end
-		for _, saved in periods do
+		for period, saved in periods do
 			for _, q in saved.list do bump(name, q) end
+			-- bônus do período (ex.: ovo Epic ao fechar as 3 semanais)
+			local bonus = Quests[name][period] and Quests[name][period].bonus
+			if bonus and not saved.bonus and #saved.list > 0 then
+				local all = true
+				for _, q in saved.list do all = all and q.claimed == true end
+				if all then
+					saved.bonus = true
+					SeasonService.GrantReward(player, bonus)
+					notify:FireClient(player, `All {period} quests done! (+{Season.rewardName(bonus)})`)
+				end
+			end
 		end
 	end
 	if seasonOn then -- especiais da temporada (SeasonService já zerou se a temporada mudou)
@@ -110,9 +121,16 @@ local function snapshot(player)
 		}
 	end
 	for name in { pass = true, game = true } do
-		for _, period in { "daily", "weekly", "monthly" } do
+		for _, period in { "daily", "weekly", "monthly", "season" } do
 			local saved = PlayerData.Get(player, `quests.{name}.{period}`)
 			for _, q in saved and saved.list or {} do table.insert(out[name], row(q, period)) end
+			local bonus = saved and Quests[name][period].bonus
+			if bonus then -- linha do bônus: progresso = quantas do período já fechou
+				local n = 0
+				for _, q in saved.list do n += if q.claimed then 1 else 0 end
+				table.insert(out[name], { id = period .. "_bonus", text = "Bonus: finish all", progress = n, goal = #saved.list,
+					done = saved.bonus == true, period = period, reward = Season.rewardName(bonus), resetsIn = Quests.resetsIn(period, out.now) })
+			end
 		end
 	end
 	local special = PlayerData.Get(player, "season.id") == Season.id and PlayerData.Get(player, "season").special or {}

@@ -65,6 +65,26 @@ local function header(list, text, order)
 	l.Parent = list
 end
 
+-- lista em seções: { {"DAILY", rows, "daily"}, ... } (cabeçalho só se a seção tiver quest)
+local function sections(list, specs)
+	local order = 0
+	for _, spec in specs do
+		local title, rows, period = spec[1], spec[2], spec[3]
+		local any = false
+		for _, q in rows do
+			if q.period == period then
+				if not any then
+					order += 1
+					header(list, title .. (if q.resetsIn then " · resets in " .. duration(q.resetsIn) else ""), order)
+					any = true
+				end
+				order += 1
+				questRow(list, q, order)
+			end
+		end
+	end
+end
+
 local function clear(frame)
 	for _, c in frame:GetChildren() do
 		if c:IsA("GuiObject") then c:Destroy() end
@@ -113,25 +133,8 @@ function M.Start()
 			end
 		elseif tab == "Quests" then
 			if not quests.seasonActive then header(pass.List, "Season over", 0) return end
-			local order = 0
-			local function section(title, rows, period)
-				local any = false
-				for _, q in rows do
-					if q.period == period then
-						if not any then
-							order += 1
-							header(pass.List, title .. (if q.resetsIn then " · resets in " .. duration(q.resetsIn) else ""), order)
-							any = true
-						end
-						order += 1
-						questRow(pass.List, q, order)
-					end
-				end
-			end
-			section("DAILY", quests.pass, "daily")
-			section("WEEKLY", quests.pass, "weekly")
-			section("MONTHLY", quests.pass, "monthly")
-			section("SEASON", quests.special, nil)
+			sections(pass.List, { { "DAILY", quests.pass, "daily" }, { "WEEKLY", quests.pass, "weekly" },
+				{ "MONTHLY", quests.pass, "monthly" }, { "SEASON", quests.special, nil } })
 		else -- Skins: as exclusivas da temporada (só dá pra ganhar no passe)
 			local ids = {}
 			for id in Season.skins do table.insert(ids, id) end
@@ -154,9 +157,9 @@ function M.Start()
 	local function drawQuests()
 		if not quests or not questsPanel.Visible then return end
 		clear(questsPanel.List)
-		local first = quests.game[1]
-		questsPanel.Info.Text = "Daily quests" .. (if first then " · new ones in " .. duration(first.resetsIn) else "")
-		for i, q in quests.game do questRow(questsPanel.List, q, i) end
+		questsPanel.Info.Text = "Quests give gold and eggs"
+		sections(questsPanel.List, { { "DAILY", quests.game, "daily" }, { "WEEKLY", quests.game, "weekly" },
+			{ "SEASON", quests.game, "season" } })
 	end
 
 	local function fetch()

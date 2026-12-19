@@ -22,10 +22,10 @@ local M = {}
 local BuildService, InventoryService, PlotService, PremiumService, QuestService
 local notify -- RemoteEvent Notify(texto): aviso no topo da tela (HudController)
 
--- espécies básicas de cada raridade (o que o ovo pode virar)
+-- espécies que cada raridade de ovo pode virar (Eggs.hatchable)
 local hatchable = {}
 for id, sp in Species do
-	if #sp.elements == 1 then
+	if Eggs.hatchable(sp) then
 		hatchable[sp.rarity] = hatchable[sp.rarity] or {}
 		table.insert(hatchable[sp.rarity], id)
 	end
@@ -66,7 +66,7 @@ function M.RollSpecies(tier: string): string
 	local boss = string.split(workspace:GetAttribute("BossElements") or "", ",")
 	local weights = {}
 	for _, id in hatchable[tier] do
-		weights[id] = if table.find(boss, id) then Eggs.cycleWeight else 1
+		weights[id] = Eggs.weight(Species[id], boss)
 	end
 	return weighted(weights)
 end
@@ -108,8 +108,7 @@ function M.BossDrops(damageBy: { [Player]: number })
 	for _, d in damageBy do total += d end
 	for player, d in damageBy do
 		if not (player.Parent and PlayerData.IsLoaded(player)) then continue end
-		local rare = Eggs.worldBoss.rareBase + Eggs.worldBoss.rareBonus * (d / math.max(total, 1))
-		local tier = if math.random() < rare then "rare" else "uncommon"
+		local tier = weighted(Eggs.bossWeights(d / math.max(total, 1)))
 		M.AddEgg(player, tier, "worldBoss")
 		PlayerData.Increment(player, "stats.bossKills", 1)
 		QuestService.Track(player, "bossKills", 1)

@@ -1,7 +1,7 @@
 -- Comandos de teste. SÓ no Studio e SÓ no servidor (o client não alcança ServerStorage).
 -- Na barra de comando do Studio, em Play, lado do SERVIDOR:
 --   local T = game.ServerStorage.Test
---   T:Invoke("egg", "rare")        -- dá um ovo pro 1º jogador (common/uncommon/rare)
+--   T:Invoke("egg", "rare")        -- dá um ovo pro 1º jogador (common/uncommon/rare/epic/legendary/mythic)
 --   T:Invoke("bossNow")            -- boss mundial nasce agora
 --   T:Invoke("killBoss")           -- mata o boss com o crédito pro 1º jogador (testa drop e o próximo ciclo)
 --   T:Invoke("gold", 5000)         -- soma ouro (direto, sem bônus)

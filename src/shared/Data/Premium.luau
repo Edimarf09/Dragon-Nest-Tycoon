@@ -9,7 +9,7 @@ local Premium = {
 		-- incubadora: chocar mais ovos AO MESMO TEMPO (todas as incubadoras). Pacote = +1 e +2 juntos
 		hatchPlus1 = { name = "Hatch +1 egg at once", robux = 99, id = 0, order = 1, grants = { hatchSlots = 1 } },
 		hatchPlus2 = { name = "Hatch +2 eggs at once", robux = 199, id = 0, order = 2, grants = { hatchSlots = 2 } },
-		hatchBundle = { name = "Hatch +3 eggs at once (bundle)", robux = 250, id = 0, order = 3, includes = { "hatchPlus1", "hatchPlus2" } },
+		hatchBundle = { name = "Hatch +3 eggs at once (bundle)", robux = 249, id = 0, order = 3, includes = { "hatchPlus1", "hatchPlus2" } },
 		queuePlus10 = { name = "Incubator queue +10", robux = 199, id = 0, order = 4, grants = { incubatorQueue = 10 } },
 		keepEggProgress = { name = "Keep egg progress", robux = 149, id = 0, order = 5, grants = { keepEggProgress = 1 } },
 		-- ouro/XP x2 permanente (o "B" da fórmula do EconomyService). Pacote = os dois
@@ -34,6 +34,9 @@ local Premium = {
 		gold2 = { name = "30,000 gold", robux = 199, id = 0, order = 21, gold = 30000, paidCurrency = true },
 		uncommonEgg = { name = "Uncommon Egg", robux = 59, id = 0, order = 21.5, egg = "uncommon", randomItem = true },
 		rareEgg = { name = "Rare Egg", robux = 149, id = 0, order = 22, egg = "rare", randomItem = true },
+		epicEgg = { name = "Epic Egg", robux = 299, id = 0, order = 22.1, egg = "epic", randomItem = true },
+		legendaryEgg = { name = "Legendary Egg", robux = 599, id = 0, order = 22.2, egg = "legendary", randomItem = true },
+		mythicEgg = { name = "Mythic Egg", robux = 1299, id = 0, order = 22.3, egg = "mythic", randomItem = true },
 		-- ovo de elemento: vira ITEM; ao usar, a pessoa escolhe o elemento (espécie garantida).
 		-- eggPick "boosted" = qualidade/shiny sorteados com chance melhor | "great" = ★★★ fixo, sem sorteio
 		elementEgg = { name = "Element Egg", robux = 199, id = 0, order = 22.5, item = true, eggPick = "boosted", randomItem = true },
@@ -43,6 +46,9 @@ local Premium = {
 		rushCommon = { name = "Hatch now (Common)", robux = 15, id = 0, order = 23, item = true },
 		rushUncommon = { name = "Hatch now (Uncommon)", robux = 39, id = 0, order = 24, item = true },
 		rushRare = { name = "Hatch now (Rare)", robux = 79, id = 0, order = 25, item = true },
+		rushEpic = { name = "Hatch now (Epic)", robux = 129, id = 0, order = 25.1, item = true },
+		rushLegendary = { name = "Hatch now (Legendary)", robux = 199, id = 0, order = 25.2, item = true },
+		rushMythic = { name = "Hatch now (Mythic)", robux = 299, id = 0, order = 25.3, item = true },
 		-- Premium do Passe da temporada (sem order = não aparece na loja; compra pela tela do Passe).
 		-- Temporada nova = produto novo (Season.productKey); o antigo sai de venda no Creator Hub.
 		seasonPass1 = { name = "Premium Pass · Season 1", robux = 449, id = 0, seasonPass = true },
@@ -62,6 +68,59 @@ for i, b in BOOSTS do
 	Premium.products["goldBoost" .. suffix] = { name = "Gold x2 · " .. label, robux = price, id = 0, order = 30 + i, boost = { gold = s } }
 	Premium.products["xpBoost" .. suffix] = { name = "XP x2 · " .. label, robux = price, id = 0, order = 40 + i, boost = { xp = s } }
 	Premium.products["goldXpBoost" .. suffix] = { name = "Gold + XP x2 · " .. label, robux = bundle, id = 0, order = 50 + i, boost = { gold = s, xp = s } }
+end
+
+-- ids dos developer products criados no Creator Hub (Monetization → Developer Products, todos Unlisted).
+-- Item novo fica com id = 0 (compra simulada no Studio) até entrar aqui.
+local IDS = {
+	altarBundle123 = 3748320929,
+	altarBundleAll = 3748321493,
+	altarPlus1 = 3748316709,
+	altarPlus2 = 3748317021,
+	altarPlus3 = 3748317310,
+	altarPlus4 = 3748317620,
+	elementEgg = 3748357839,
+	elementEgg3 = 3748358905,
+	epicEgg = 3748351903,
+	gold1 = 3748323003,
+	gold2 = 3748325128,
+	goldBoost1h = 3748368389,
+	goldBoost2h = 3748368905,
+	goldBoost30m = 3748367806,
+	goldBoost5h = 3748369364,
+	goldX2 = 3748276221,
+	goldXpBoost1h = 3748376409,
+	goldXpBoost2h = 3748376784,
+	goldXpBoost30m = 3748376112,
+	goldXpBoost5h = 3748377195,
+	goldXpX2 = 3748301518,
+	hatchBundle = 3748268382,
+	hatchPlus1 = 3748265358,
+	hatchPlus2 = 3748267749,
+	keepEggProgress = 3748274432,
+	legendaryEgg = 3748354053,
+	mythicEgg = 3748355842,
+	offline21h = 3748312220,
+	offline3h = 3748308228,
+	offline9h = 3748310628,
+	queuePlus10 = 3748272449,
+	rareEgg = 3748330152,
+	rushCommon = 3748362347,
+	rushEpic = 3748363560,
+	rushLegendary = 3748363903,
+	rushMythic = 3748364296,
+	rushRare = 3748363174,
+	rushUncommon = 3748362728,
+	seasonPass1 = 3748379492,
+	uncommonEgg = 3748327130,
+	xpBoost1h = 3748372545,
+	xpBoost2h = 3748372983,
+	xpBoost30m = 3748372180,
+	xpBoost5h = 3748373327,
+	xpX2 = 3748293793,
+}
+for key, id in IDS do
+	(Premium.passes[key] or Premium.products[key]).id = id
 end
 
 -- imagem (card da loja) e descrição (janela de confirmação). Arquivos em assets/store e assets/icons.
@@ -94,11 +153,17 @@ local INFO = { -- [chave] = { imagem, descrição }
 	gold2 = { IMG.gold2, "Instantly get 30,000 gold." },
 	uncommonEgg = { IMG.rareEgg, "Get 1 Uncommon Egg. It hatches into a random uncommon dragon — see the odds below before buying." },
 	rareEgg = { IMG.rareEgg, "Get 1 Rare Egg. It hatches into a random rare dragon — see the odds below before buying." },
+	epicEgg = { IMG.rareEgg, "Get 1 Epic Egg. It hatches into a random epic dragon — see the odds below before buying." },
+	legendaryEgg = { IMG.rareEgg, "Get 1 Legendary Egg. It hatches into a random legendary dragon — see the odds below before buying." },
+	mythicEgg = { IMG.rareEgg, "Get 1 Mythic Egg. It hatches into the rarest dragon in the game — see the odds below before buying." },
 	elementEgg = { IMG.rareEgg, "Goes to your inventory. When used, YOU choose the element: the egg hatches that dragon, with much better quality and shiny odds (see below)." },
 	elementEgg3 = { IMG.rareEgg, "Goes to your inventory. When used, YOU choose the element: the egg hatches that dragon with ★★★ quality guaranteed. No luck involved." },
 	rushCommon = { IMG.rushCommon, "Goes to your inventory. Use it on a hatching Common Egg to finish it instantly." },
 	rushUncommon = { IMG.rushUncommon, "Goes to your inventory. Use it on a hatching Uncommon Egg to finish it instantly." },
 	rushRare = { IMG.rushRare, "Goes to your inventory. Use it on a hatching Rare Egg to finish it instantly." },
+	rushEpic = { IMG.rushRare, "Goes to your inventory. Use it on a hatching Epic Egg to finish it instantly." },
+	rushLegendary = { IMG.rushRare, "Goes to your inventory. Use it on a hatching Legendary Egg to finish it instantly." },
+	rushMythic = { IMG.rushRare, "Goes to your inventory. Use it on a hatching Mythic Egg to finish it instantly." },
 }
 for key, info in INFO do
 	local def = Premium.passes[key] or Premium.products[key]

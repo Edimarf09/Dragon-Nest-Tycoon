@@ -50,8 +50,8 @@ Season.tiers = {
 	{ free = { egg = "rare" }, premium = { item = "goldXpBoost2h" } },
 	{ free = nil, premium = G(20000) },
 	{ free = G(8000), premium = { item = "elementEgg" } },
-	{ free = { item = "xpBoost1h" }, premium = { egg = "rare" } },
-	{ free = nil, premium = { item = "goldXpBoost5h" } },
+	{ free = { item = "xpBoost1h" }, premium = { egg = "epic" } },
+	{ free = nil, premium = { egg = "legendary" } },
 	{ free = { skin = "emberNests" }, premium = { skin = "volcanicIsland" } },
 }
 

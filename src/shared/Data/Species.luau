@@ -1,7 +1,7 @@
 -- DT: espécies de dragão. Nomes e números são PROVISÓRIOS (balancear depois).
 -- elements: 1 = básico, 2 = híbrido (conta pros dois na sinergia e na defesa)
 -- id do básico = id do elemento (fire, ghost...). rarity define de qual ovo sai (Shared.Data.Eggs);
--- híbridos (2 elementos) só saem de cruzamento.
+-- híbridos (2 elementos) só saem de cruzamento, menos Legendary/Mythic (Eggs.tiers[...].anyElements).
 -- (dragões não geram ouro: ouro só vem de matar bichos)
 -- troop: atributos do dragão de batalha que o ninho gera com essa espécie
 return {
@@ -53,8 +53,22 @@ return {
 		troop = { maxHp = 190, damage = 29, xp = 8, goldOnDeath = 5 } },
 	ghost = { name = "Ghost Dragon", elements = { "ghost" }, rarity = "rare",
 		troop = { maxHp = 200, damage = 27, xp = 8, goldOnDeath = 5 } },
-	light = { name = "Light Dragon", elements = { "light" }, rarity = "rare",
-		troop = { maxHp = 220, damage = 25, xp = 8, goldOnDeath = 5 } },
-	dark = { name = "Dark Dragon", elements = { "dark" }, rarity = "rare",
-		troop = { maxHp = 200, damage = 28, xp = 8, goldOnDeath = 5 } },
+
+	-- épicas (os "raros do cruzamento": Breeding.rarePool)
+	light = { name = "Light Dragon", elements = { "light" }, rarity = "epic",
+		troop = { maxHp = 240, damage = 28, xp = 10, goldOnDeath = 6 } },
+	dark = { name = "Dark Dragon", elements = { "dark" }, rarity = "epic",
+		troop = { maxHp = 220, damage = 31, xp = 10, goldOnDeath = 6 } },
+
+	-- lendárias: 2 elementos, sempre com 1 Epic (escadinha: Epic + X → Legendary)
+	crystal = { name = "Crystal Dragon", elements = { "light", "rock" }, rarity = "legendary",
+		troop = { maxHp = 340, damage = 34, xp = 14, goldOnDeath = 9 } },
+	tempest = { name = "Tempest Dragon", elements = { "light", "electric" }, rarity = "legendary",
+		troop = { maxHp = 280, damage = 42, xp = 14, goldOnDeath = 9 } },
+	magma = { name = "Magma Dragon", elements = { "dark", "fire" }, rarity = "legendary",
+		troop = { maxHp = 320, damage = 38, xp = 14, goldOnDeath = 9 } },
+
+	-- mítica: light + dark (escadinha: Legendary de light × Legendary de dark)
+	eclipse = { name = "Eclipse Dragon", elements = { "light", "dark" }, rarity = "mythic",
+		troop = { maxHp = 450, damage = 52, xp = 20, goldOnDeath = 14 } },
 }
