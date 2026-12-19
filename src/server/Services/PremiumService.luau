@@ -1,6 +1,6 @@
 -- Loja premium (Robux): game passes + developer products. Catálogo: Shared.Data.Premium.
--- Passes: dono consultado no MarketplaceService (não vai pro save). Produtos: ProcessReceipt e o
--- PurchaseId salvo em purchases (nunca entrega 2x a mesma compra).
+-- Tudo é developer product (Unlisted: só compra pelo jogo). Permanentes (Premium.passes): posse salva em
+-- permanents. ProcessReceipt + PurchaseId salvo em purchases = nunca entrega 2x a mesma compra.
 -- id = 0 (ainda não criado no Roblox): SÓ no Studio a compra é simulada e o servidor entrega direto.
 -- Item aleatório pago (ovo por Robux, ou ouro comprado que compra ovo): respeita o PolicyService.
 -- Remote Premium(action, key): "get" → { owned, restricted } | "buy"(key) → true (simulado) ou "prompt"
@@ -13,7 +13,7 @@ local Premium = require(ReplicatedStorage.Shared.Data.Premium)
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 
 local M = {}
-local HatchService, EconomyService
+local HatchService, EconomyService, SeasonService, DataService
 local owned = {} -- [Player] = { [passKey] = true }
 local restricted = {} -- [Player] = true: país que bloqueia item aleatório pago
 
@@ -54,8 +54,15 @@ end
 
 -- entrega um produto (recibo real ou compra simulada no Studio)
 local function grant(player: Player, key: string): boolean
+	if Premium.passes[key] then -- permanente vendido como developer product: salva e marca
+		PlayerData.Set(player, "permanents." .. key, true)
+		give(player, key)
+		return true
+	end
 	local def = Premium.products[key]
-	if def.gold then
+	if def.seasonPass then
+		return SeasonService.GrantPremium(player, key) -- temporada acabou/errada = não entrega
+	elseif def.gold then
 		EconomyService.AddGold(player, def.gold)
 	elseif def.egg then
 		HatchService.AddEgg(player, def.egg, "robux")
@@ -66,8 +73,10 @@ local function grant(player: Player, key: string): boolean
 end
 
 local function find(id: number)
-	for key, def in Premium.products do
-		if def.id == id and id ~= 0 then return key end
+	for _, list in { Premium.products, Premium.passes } do
+		for key, def in list do
+			if def.id == id and id ~= 0 then return key end
+		end
 	end
 	return nil
 end
@@ -84,26 +93,23 @@ function actions.buy(player, key)
 	if not def then return false, "invalid" end
 	if blocked(player, def) then return false, "not available in your region" end
 	if pass and M.Has(player, key) then return false, "already owned" end
+	if def.seasonPass and (SeasonService.IsPremium(player) or not SeasonService.Active()) then
+		return false, if SeasonService.Active() then "already owned" else "season over"
+	end
+	if def.seasonPass and key ~= require(ReplicatedStorage.Shared.Data.Season).productKey then return false, "season over" end
 	for _, part in pass and pass.includes or {} do -- pacote: tem alguma parte → compra só o que falta
 		if M.Has(player, part) then return false, "already owned" end
 	end
 	if def.id ~= 0 then return "prompt" end -- client abre a janela do Roblox
 	if not RunService:IsStudio() then return false, "not available yet" end
 	-- Studio + id 0: simula a compra
-	if pass then
-		give(player, key)
-		return true
-	end
 	return grant(player, key)
 end
 
 local function loadPasses(player: Player)
 	owned[player] = {}
-	for key, def in Premium.passes do
-		if def.id ~= 0 then
-			local ok, has = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, def.id)
-			if ok and has then give(player, key) end
-		end
+	for key in Premium.passes do
+		if PlayerData.Get(player, "permanents." .. key) then give(player, key) end
 	end
 	local ok, policy = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
 	-- sem resposta = trata como restrito (no Studio, sem resposta = livre pra testar; use o Player Emulator)
@@ -113,6 +119,8 @@ end
 function M.Init(all)
 	HatchService = all.HatchService
 	EconomyService = all.EconomyService
+	SeasonService = all.SeasonService
+	DataService = all.DataService
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 	remotes.Name = "Remotes"
 	remotes.Parent = ReplicatedStorage
@@ -139,17 +147,10 @@ function M.Init(all)
 		PlayerData.Set(player, "purchases." .. info.PurchaseId, true)
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
-	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
-		if not bought then return end
-		for key, def in Premium.passes do
-			if def.id == passId then give(player, key) end
-		end
-	end)
 end
 
 function M.Start()
-	Players.PlayerAdded:Connect(loadPasses)
-	for _, p in Players:GetPlayers() do task.spawn(loadPasses, p) end
+	DataService.OnLoaded(loadPasses) -- depois do save: os permanentes de developer product ficam nele
 	Players.PlayerRemoving:Connect(function(player)
 		owned[player], restricted[player] = nil, nil
 	end)

@@ -47,7 +47,8 @@ local hurtMobs = {} -- bichos que levaram dano neste tick (manda a vida no fim)
 local configs = {} -- [player] = { focus, regions = { [region] = true } }
 local attacks = {} -- [player] = { target, focus, regions, ends }
 local joinedAt, attackedSomeone, lastAttack, lastAttackOn = {}, {}, {}, {} -- lastAttackOn[player][userId]
-local EconomyService, PlotService, HatchService, PremiumService
+local EconomyService, PlotService, HatchService, PremiumService, QuestService, SeasonService
+local Season = require(ReplicatedStorage.Shared.Data.Season)
 local BossService = require(script.Parent.BossService) -- direto: as ilhas já criam bichos no Init
 
 -- remotes criados ao carregar o módulo (outros services podem spawnar bichos já no Init)
@@ -117,7 +118,9 @@ function M.spawnTroop(plot, speciesId: string, power: number?, shiny: boolean?)
 		if plot.owner ~= owner then return end -- plot foi solto enquanto esperava
 	end
 	local troop = Troop.new(speciesId, owner, power)
-	troop.visual = troop.elements[1] .. (if shiny then "*" else "") -- "*" = shiny (o client brilha)
+	local aura = Season.skins[SeasonService.Equipped(owner, "dragon") or ""]
+	-- "*" = shiny (o client brilha); "|fire" = efeito da skin de dragão equipada
+	troop.visual = troop.elements[1] .. (if shiny then "*" else "") .. (if aura then "|" .. aura.effect else "")
 	troop.plot = plot
 	troop.cooldown = 0
 	troop.position = altar.Position + Vector3.yAxis * FLY_HEIGHT
@@ -192,6 +195,7 @@ local function kill(victim, killer)
 		EconomyService.Earn(owner, "gold", gold)
 		EconomyService.Earn(owner, "xp", xp)
 		if PlayerData.IsLoaded(owner) then PlayerData.Increment(owner, "stats.kills", 1) end
+		QuestService.Track(owner, "kills", 1)
 		if victim.kind then HatchService.RollDrop(owner, victim.kind) end -- quem matou leva o ovo
 	end
 	if victim.onDeath then victim.onDeath(victim) end
@@ -422,6 +426,8 @@ function M.Init(all)
 	PlotService = all.PlotService
 	HatchService = all.HatchService
 	PremiumService = all.PremiumService
+	QuestService = all.QuestService
+	SeasonService = all.SeasonService
 	-- quem acabou de entrar recebe tudo que já existe
 	sync.OnServerInvoke = function()
 		local out = {}

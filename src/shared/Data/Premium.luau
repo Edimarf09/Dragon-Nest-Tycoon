@@ -2,7 +2,9 @@
 -- (o servidor entrega direto); no jogo publicado a loja só aparece quando Config.premiumShop liga.
 -- Preços em Robux PROVISÓRIOS.
 local Premium = {
-	-- game passes (compra única; dono consultado no MarketplaceService, não vai pro save)
+	-- PERMANENTES (compra única). TUDO é developer product UNLISTED (só compra pelo botão do jogo, que bloqueia
+	-- o que a pessoa já tem; posse salva no save "permanents"). Nada de game pass: game pass aparece sempre na
+	-- loja do Roblox e lá não dá pra impedir comprar 2× a mesma coisa (pacote/degrau/combo).
 	passes = {
 		-- incubadora: chocar mais ovos AO MESMO TEMPO (todas as incubadoras). Pacote = +1 e +2 juntos
 		hatchPlus1 = { name = "Hatch +1 egg at once", robux = 99, id = 0, order = 1, grants = { hatchSlots = 1 } },
@@ -41,6 +43,9 @@ local Premium = {
 		rushCommon = { name = "Hatch now (Common)", robux = 15, id = 0, order = 23, item = true },
 		rushUncommon = { name = "Hatch now (Uncommon)", robux = 39, id = 0, order = 24, item = true },
 		rushRare = { name = "Hatch now (Rare)", robux = 79, id = 0, order = 25, item = true },
+		-- Premium do Passe da temporada (sem order = não aparece na loja; compra pela tela do Passe).
+		-- Temporada nova = produto novo (Season.productKey); o antigo sai de venda no Creator Hub.
+		seasonPass1 = { name = "Premium Pass · Season 1", robux = 449, id = 0, seasonPass = true },
 	},
 }
 

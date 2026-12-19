@@ -52,6 +52,23 @@ function commands.offline(player, seconds, rate)
 	return `ganhou {PlayerData.Get(player, "gold") - before} (limite {services.EconomyService.OfflineCap(player)} s)`
 end
 
+-- passe/quests: T:Invoke("passXp", 1200) | T:Invoke("track", "kills", 150)
+function commands.passXp(player, amount)
+	services.SeasonService.AddXp(player, amount)
+	return PlayerData.Get(player, "season")
+end
+function commands.data(player, path) -- lê o save: T:Invoke("data", "season")
+	return PlayerData.Get(player, path)
+end
+function commands.set(player, path, value) -- T:Invoke("set", "seasonPremium", {})
+	PlayerData.Set(player, path, value)
+	return "ok"
+end
+function commands.track(player, stat, n)
+	services.QuestService.Track(player, stat, n)
+	return "ok"
+end
+
 function commands.upgrade(player, id, level)
 	PlayerData.Set(player, "upgrades." .. id, level)
 	return id .. " = " .. tostring(level)

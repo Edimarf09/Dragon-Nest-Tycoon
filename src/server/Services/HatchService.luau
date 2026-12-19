@@ -19,7 +19,7 @@ local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 local Premium = require(ReplicatedStorage.Shared.Data.Premium)
 
 local M = {}
-local BuildService, InventoryService, PlotService, PremiumService
+local BuildService, InventoryService, PlotService, PremiumService, QuestService
 local notify -- RemoteEvent Notify(texto): aviso no topo da tela (HudController)
 
 -- espécies básicas de cada raridade (o que o ovo pode virar)
@@ -111,6 +111,8 @@ function M.BossDrops(damageBy: { [Player]: number })
 		local rare = Eggs.worldBoss.rareBase + Eggs.worldBoss.rareBonus * (d / math.max(total, 1))
 		local tier = if math.random() < rare then "rare" else "uncommon"
 		M.AddEgg(player, tier, "worldBoss")
+		PlayerData.Increment(player, "stats.bossKills", 1)
+		QuestService.Track(player, "bossKills", 1)
 		notify:FireClient(player, "World Boss reward: " .. Eggs.tiers[tier].name .. "!")
 	end
 end
@@ -238,6 +240,7 @@ local function step(player: Player)
 			local species = egg.species or M.RollSpecies(egg.tier)
 			local traits = if egg.quality then { quality = egg.quality } else M.RollTraits(false, egg.boosted)
 			InventoryService.AddDragon(player, species, traits)
+			QuestService.Track(player, "hatches", 1)
 			if player.Parent then
 				notify:FireClient(player, "Hatched: " .. Species[species].name .. " " .. string.rep("★", Eggs.stars(traits)) .. (if traits.shiny then " ✨ SHINY!" else ""))
 			end
@@ -262,6 +265,7 @@ function M.Init(all)
 	InventoryService = all.InventoryService
 	PlotService = all.PlotService
 	PremiumService = all.PremiumService
+	QuestService = all.QuestService
 
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 	remotes.Name = "Remotes"

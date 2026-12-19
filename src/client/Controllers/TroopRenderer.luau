@@ -34,11 +34,17 @@ local function spawn(id: number, kind: string, visual: string, position: Vector3
 	if kind == "troop" then
 		part.Shape = Enum.PartType.Ball
 		part.Size = Vector3.one * 3
-		local element, shiny = visual:gsub("%*$", "") -- "fire*" = shiny
+		local base, effect = table.unpack(string.split(visual, "|")) -- "fire*|fire" = shiny + skin de fogo
+		local element, shiny = base:gsub("%*$", "") -- "fire*" = shiny
 		part.Color = Elements.color(element)
 		if shiny > 0 then
 			part.Material = Enum.Material.Neon
 			Instance.new("Sparkles", part).SparkleColor = part.Color
+		end
+		if effect == "fire" then -- skin exclusiva da Season 1 (Ember Aura)
+			local fire = Instance.new("Fire")
+			fire.Size, fire.Heat = 4, 6
+			fire.Parent = part
 		end
 	else
 		local look_, elements = table.unpack(string.split(visual, ":")) -- "looseMob:fire,steel"

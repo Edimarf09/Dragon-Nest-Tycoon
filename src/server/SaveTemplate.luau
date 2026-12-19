@@ -35,6 +35,14 @@ return {
 	offlineRate = 0, -- ouro/min base (só upgrades e passes) pro ganho offline (EconomyService)
 	daily = { streak = 0, lastClaim = 0 },
 
+	-- Passe da temporada (SeasonService). id diferente da Season atual = zera. tier/premiumTier = até onde já entregou
+	season = { id = 0, xp = 0, tier = 0, premiumTier = 0, special = {} }, -- special[questId] = { progress, claimed }
+	seasonPremium = {}, -- [productKey da temporada] = true (comprou o premium daquela temporada)
+	permanents = {}, -- [chave de Premium.passes] = true: permanentes já comprados (todos são developer product)
+	cosmetics = { owned = {}, equipped = {} }, -- skins exclusivas: owned[skinId] = true, equipped[kind] = skinId
+	-- quests (QuestService): quests[sistema][período] = { key, list = { { id, progress, claimed } } }
+	quests = { pass = {}, game = {} },
+
 	-- segurança: compras já entregues (ProcessReceipt idempotente)
 	purchases = {}, -- [PurchaseId] = true
 

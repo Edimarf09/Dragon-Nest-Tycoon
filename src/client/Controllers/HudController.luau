@@ -11,7 +11,7 @@ local Economy = require(ReplicatedStorage.Shared.Data.Economy)
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local BUTTONS = { "InventoryButton", "TroopsButton", "SettingsButton" } -- direita: ordem da esquerda pra direita / de cima pra baixo
-local LEFT = { "ShopButton", "PremiumButton", "UpgradesButton" } -- esquerda, meio da tela (lojas/progresso; depois Premium, Pass, Quests)
+local LEFT = { "ShopButton", "PremiumButton", "PassButton", "QuestsButton", "UpgradesButton" } -- esquerda, meio da tela (lojas/progresso)
 local GAP = 68 -- px entre os botões
 
 local player = Players.LocalPlayer

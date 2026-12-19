@@ -15,7 +15,7 @@ local WINDOW = 300 -- segundos da média do ganho/min
 local OFFLINE_BASE = 3600 -- ganho offline: 1 h de base (+ upgrade offlineTime + maior passe offline)
 
 local M = {}
-local PremiumService, DataService
+local PremiumService, DataService, QuestService
 local KIND = {
 	gold = { upgrade = "goldPerKill", pass = "goldX2", map = "GoldBuff", attr = "GoldPerMin", boostAttr = "GoldBoost" },
 	xp = { upgrade = "xpPerKill", pass = "xpX2", map = "XpBuff", attr = "XpPerMin", boostAttr = "XpBoost" },
@@ -59,7 +59,12 @@ function M.Earn(player: Player, kind: string, amount: number): number
 	local whole = math.floor(exact)
 	c[kind] = exact - whole
 	if whole > 0 then
-		if kind == "gold" then M.AddGold(player, whole) else M.AddXp(player, whole) end
+		if kind == "gold" then
+			M.AddGold(player, whole)
+			QuestService.Track(player, "goldEarned", whole)
+		else
+			M.AddXp(player, whole)
+		end
 	end
 	local h = history[player]
 	if h then table.insert(h[kind], { os.clock(), amount * total, amount * base }) end
@@ -120,6 +125,7 @@ end
 function M.Init(all)
 	PremiumService = all.PremiumService
 	DataService = all.DataService
+	QuestService = all.QuestService
 end
 
 function M.Start()

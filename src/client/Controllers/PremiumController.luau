@@ -21,12 +21,7 @@ local remote, panel, refresh
 function M.Buy(key: string, arg: string?): (boolean, string?)
 	local result, err = remote:InvokeServer("buy", key, arg)
 	if result == "prompt" then
-		local pass = Premium.passes[key]
-		if pass then
-			MarketplaceService:PromptGamePassPurchase(player, pass.id)
-		else
-			MarketplaceService:PromptProductPurchase(player, Premium.products[key].id)
-		end
+		MarketplaceService:PromptProductPurchase(player, (Premium.passes[key] or Premium.products[key]).id)
 		return true
 	end
 	if refresh and panel.Visible then refresh() end
@@ -106,9 +101,9 @@ function M.Start()
 		if window:toggle() then refresh() end
 	end)
 	panel.Close.Activated:Connect(function() window:close() end)
-	-- compra de verdade terminou: atualiza (passes "Owned")
-	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function()
-		if panel.Visible then task.wait(0.5) refresh() end
+	-- compra de verdade terminou: atualiza (permanentes "Owned"; o recibo chega no servidor logo depois)
+	MarketplaceService.PromptProductPurchaseFinished:Connect(function(_, _, bought)
+		if bought and panel.Visible then task.wait(1) refresh() end
 	end)
 end
 

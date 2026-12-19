@@ -14,7 +14,7 @@ local SLOT_CLASS = { -- atributo Kind da placa → classe
 }
 
 local M = {}
-local PlotService, EconomyService
+local PlotService, EconomyService, QuestService
 local slotsOf = {} -- [plot] = { [nome] = Slot }
 local busy = {} -- [Player] = true enquanto processa (sem clique duplo)
 
@@ -76,6 +76,7 @@ function actions.build(player, slot, id)
 	local first = not PlayerData.Get(player, "builtOnce." .. id)
 	PlayerData.Set(player, "builtOnce." .. id, true)
 	EconomyService.Earn(player, "xp", if first then def.xp else def.xp * Buildings.repeatXp)
+	QuestService.Track(player, "builds", 1)
 	slot:place(id)
 	return true
 end
@@ -152,6 +153,7 @@ end
 function M.Init(all)
 	PlotService = all.PlotService
 	EconomyService = all.EconomyService
+	QuestService = all.QuestService
 
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 	remotes.Name = "Remotes"
