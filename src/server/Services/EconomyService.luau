@@ -2,20 +2,21 @@
 -- Fórmula: Y = X × (100% + A + B + C + D)
 --   A = upgrade de ouro (goldPerKill / xpPerKill)   B = passe permanente x2 (+100%)
 --   C = buff temporário do mapa (workspace attribute GoldBuff / XpBuff, ex. 0.5 = +50%)
---   D = boost temporário de Robux (entra na parte do inventário de boosts)
+--   D = boost temporário de Robux: save boosts.gold/xp = segundos restantes (+100%; só corre online)
 -- Sobra decimal fica guardada e soma no próximo ganho. Também mede ganho/min (média de 5 min):
 -- player attributes GoldPerMin/XpPerMin (pro HUD) e M.BaseRate = só com A+B (ganho offline, pacotes de ouro).
 local Players = game:GetService("Players")
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 local Upgrades = require(game:GetService("ReplicatedStorage").Shared.Data.Upgrades)
+local Premium = require(game:GetService("ReplicatedStorage").Shared.Data.Premium)
 
 local WINDOW = 300 -- segundos da média do ganho/min
 
 local M = {}
 local PremiumService
 local KIND = {
-	gold = { upgrade = "goldPerKill", pass = "goldX2", map = "GoldBuff", attr = "GoldPerMin" },
-	xp = { upgrade = "xpPerKill", pass = "xpX2", map = "XpBuff", attr = "XpPerMin" },
+	gold = { upgrade = "goldPerKill", pass = "goldX2", map = "GoldBuff", attr = "GoldPerMin", boostAttr = "GoldBoost" },
+	xp = { upgrade = "xpPerKill", pass = "xpX2", map = "XpBuff", attr = "XpPerMin", boostAttr = "XpBoost" },
 }
 local carry = {} -- [Player] = { gold = 0.25, xp = 0 }
 local history = {} -- [Player] = { gold = { {t, total, base}, ... }, xp = {...}, joined = t }
@@ -41,7 +42,8 @@ end
 function M.Multiplier(player: Player, kind: string): (number, number)
 	local k = KIND[kind]
 	local base = 1 + M.UpgradeBonus(player, k.upgrade) + (if PremiumService.Has(player, k.pass) then 1 else 0)
-	local temp = (workspace:GetAttribute(k.map) or 0) -- ponytail: D (boost de Robux) entra com os itens de boost
+	local boosted = (PlayerData.Get(player, "boosts." .. kind) or 0) > 0
+	local temp = (workspace:GetAttribute(k.map) or 0) + (if boosted then 1 else 0)
 	return base + temp, base
 end
 
@@ -81,6 +83,16 @@ function M.BaseRate(player: Player, kind: string): number
 	return base
 end
 
+-- usa um item de boost do inventário: soma o tempo (Shared.Data.Premium products.<key>.boost)
+function M.UseBoost(player: Player, key: string): (boolean, string?)
+	local def = Premium.products[key]
+	if not (def and def.boost) then return false, "invalid" end
+	if (PlayerData.Get(player, "items." .. key) or 0) < 1 then return false, "no item" end
+	PlayerData.Increment(player, "items." .. key, -1)
+	for kind, s in def.boost do PlayerData.Increment(player, "boosts." .. kind, s) end
+	return true
+end
+
 function M.Init(all)
 	PremiumService = all.PremiumService
 end
@@ -95,11 +107,18 @@ function M.Start()
 		carry[player], history[player] = nil, nil
 	end)
 	task.spawn(function()
+		local ticks = 0
 		while true do
-			task.wait(5)
+			task.wait(1)
+			ticks += 1
+			local tick5 = ticks % 5 == 0
 			for player in history do
+				if not PlayerData.IsLoaded(player) then continue end
 				for kind, k in KIND do
-					player:SetAttribute(k.attr, math.floor(rate(player, kind)))
+					local left = PlayerData.Get(player, "boosts." .. kind) or 0
+					if left > 0 then PlayerData.Set(player, "boosts." .. kind, left - 1) end -- só online
+					player:SetAttribute(k.boostAttr, if left > 1 then left - 1 else nil) -- HUD: tempo restante
+					if tick5 then player:SetAttribute(k.attr, math.floor(rate(player, kind))) end
 				end
 			end
 		end

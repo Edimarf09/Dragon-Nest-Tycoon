@@ -30,11 +30,23 @@ function M.Start()
 	local function updateGold()
 		xpBar.GoldBox.Inner.Amount.Text = tostring(player:GetAttribute("Gold") or 0)
 	end
-	local function updateRate() -- ganho/min medido no servidor (EconomyService)
-		local g = player:GetAttribute("GoldPerMin") or 0
-		xpBar.GoldBox.Rate.Text = if g > 0 then "+" .. g .. "/min" else ""
+	local function clock(s) return if s >= 3600 then string.format("%d:%02d:%02d", s // 3600, s % 3600 // 60, s % 60) else string.format("%d:%02d", s // 60, s % 60) end
+	-- à direita do ouro: [barra] +10/min  [barra] x2 1:59:49  [XP] x2 59:49 (GoldBox.Rate, texto + sombra)
+	local function show(name, text)
+		local group = xpBar.GoldBox.Rate[name]
+		group.Visible = text ~= nil
+		group.Label.Text.Text, group.Label.Shadow.Text = text or "", text or ""
 	end
-	player:GetAttributeChangedSignal("GoldPerMin"):Connect(updateRate)
+	local function updateRate() -- ganho/min medido no servidor (EconomyService) + boosts x2 ativos
+		local g = player:GetAttribute("GoldPerMin") or 0
+		local gb, xb = player:GetAttribute("GoldBoost"), player:GetAttribute("XpBoost")
+		show("PerMin", if g > 0 then "+" .. g .. "/min" else nil)
+		show("GoldBoost", if gb then "x2 " .. clock(gb) else nil)
+		show("XpBoost", if xb then "x2 " .. clock(xb) else nil)
+	end
+	for _, attr in { "GoldPerMin", "GoldBoost", "XpBoost" } do
+		player:GetAttributeChangedSignal(attr):Connect(updateRate)
+	end
 	updateRate()
 	local function updateXp()
 		local level, have, need = Levels.fromXp(player:GetAttribute("Xp") or 0)

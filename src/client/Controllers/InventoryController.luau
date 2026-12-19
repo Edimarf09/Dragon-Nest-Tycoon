@@ -1,5 +1,5 @@
 -- Inventário: espelho do servidor (InventoryService). O client só mostra e pede.
--- Visual no editor: StarterGui.HUD.InventoryButton / InventoryPanel (Tabs.Dragons/Items, List.ItemTemplate: Color, ItemName, Where)
+-- Visual no editor: StarterGui.HUD.InventoryButton / InventoryPanel (Tabs.Dragons/Items/Boosts/Passes, List.ItemTemplate: Color, ItemName, Where)
 -- e StarterGui.StarterPick (escolha do 1º dragão: Panel.Options.<species>).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -53,28 +53,35 @@ function M.Start()
 		for _, c in panel.List:GetChildren() do
 			if c:IsA("GuiButton") and c ~= template then c:Destroy() end
 		end
-		for name, b in { Dragons = panel.Tabs.Dragons, Items = panel.Tabs.Items } do
-			b.BackgroundTransparency = if name == tab then 0 else 0.6
+		for _, b in panel.Tabs:GetChildren() do
+			if b:IsA("GuiButton") then b.BackgroundTransparency = if b.Name == tab then 0 else 0.6 end
 		end
-		if tab == "Items" then
-			local count = 0
-			for key, n in M.items do
-				if n < 1 then continue end
-				count += 1
-				local item = template:Clone()
-				item.Name = key
-				item.LayoutOrder = Premium.products[key].order
-				item.ItemName.Text = Premium.products[key].name
-				item.Color.BackgroundColor3 = Color3.fromRGB(80, 200, 255)
-				item.Where.Text = "x" .. n
-				item.Visible = true
-				item.Parent = panel.List
+		if tab ~= "Dragons" then -- abas de Robux: Items (aplicáveis), Boosts (ativa por tempo), Passes (permanentes)
+			local rows = {} -- { nome, direita, ordem, ao clicar }
+			if tab == "Passes" then
+				local state = ReplicatedStorage.Remotes.Premium:InvokeServer("get")
+				for key in typeof(state) == "table" and state.owned or {} do
+					local def = Premium.passes[key]
+					if not def.includes then table.insert(rows, { def.name, "Active", def.order }) end
+				end
+			else
+				for key, n in M.items do
+					local def = Premium.products[key]
+					if n < 1 or (tab == "Boosts") ~= (def.boost ~= nil) then continue end
+					local use = if def.boost then function()
+						local ok, err = remote:InvokeServer("use", key)
+						if not ok then panel.Title.Text = err or "Error" task.delay(1.5, function() panel.Title.Text = "INVENTORY" end) end
+					end else nil
+					table.insert(rows, { def.name, (if def.boost then "Use · x" else "x") .. n, def.order, use })
+				end
 			end
-			if count == 0 then
+			if #rows == 0 then table.insert(rows, { "Nothing here yet", "", 0 }) end
+			for _, r in rows do
 				local item = template:Clone()
-				item.Name = "Empty"
-				item.ItemName.Text = "No items yet"
-				item.Where.Text = ""
+				item.Name = "Row"
+				item.ItemName.Text, item.Where.Text, item.LayoutOrder = r[1], r[2], r[3]
+				item.Color.BackgroundColor3 = Color3.fromRGB(80, 200, 255)
+				if r[4] then item.Activated:Connect(r[4]) end
 				item.Visible = true
 				item.Parent = panel.List
 			end

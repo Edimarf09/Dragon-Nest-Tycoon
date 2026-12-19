@@ -48,7 +48,7 @@ local function grant(player: Player, key: string): boolean
 		EconomyService.AddGold(player, def.gold)
 	elseif def.egg then
 		HatchService.AddEgg(player, def.egg, "robux")
-	elseif def.item then
+	elseif def.item or def.boost then
 		PlayerData.Increment(player, "items." .. key, 1) -- vai pro inventário
 	end
 	return true

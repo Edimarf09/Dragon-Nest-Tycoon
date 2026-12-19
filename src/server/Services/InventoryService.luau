@@ -1,7 +1,8 @@
 -- Inventário (dragões; depois ovos e itens). O save guarda só ids: dragons[uid] = { species, obtainedAt }.
 -- O client vê um ESPELHO: pede "get" uma vez e recebe "InventoryChanged" quando muda. Nunca escreve.
 -- Ovos: eggs[uid] (HatchService). Itens de Robux: items[chave] = qtd. O espelho manda { dragons, eggs, items }.
--- Remote Inventory(action, ...): "get" | "starter"(species) — 1º dragão, escolhido ao entrar.
+-- Remote Inventory(action, ...): "get" | "starter"(species) — 1º dragão, escolhido ao entrar
+--   | "use"(itemKey) — ativa um boost do inventário (EconomyService.UseBoost).
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
@@ -9,7 +10,7 @@ local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 local STARTERS = { "fire", "water", "air", "earth" }
 
 local M = {}
-local BuildService
+local BuildService, EconomyService
 
 -- extra = { quality = "great", shiny = true } (do ovo); sem extra = normal
 function M.AddDragon(player: Player, species: string, extra): string
@@ -33,6 +34,7 @@ end
 
 function M.Init(all)
 	BuildService = all.BuildService
+	EconomyService = all.EconomyService
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 	remotes.Name = "Remotes"
 	remotes.Parent = ReplicatedStorage
@@ -51,6 +53,8 @@ function M.Init(all)
 			if not table.find(STARTERS, species) or not M.NeedsStarter(player) then return false end
 			BuildService.GiveStarterNest(player, species, M.AddDragon(player, species))
 			return true
+		elseif action == "use" and typeof(species) == "string" then
+			return EconomyService.UseBoost(player, species)
 		end
 		return nil
 	end
