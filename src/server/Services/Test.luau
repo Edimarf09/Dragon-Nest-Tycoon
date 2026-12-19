@@ -6,6 +6,7 @@
 --   T:Invoke("killBoss")           -- mata o boss com o crédito pro 1º jogador (testa drop e o próximo ciclo)
 --   T:Invoke("gold", 5000)         -- soma ouro (direto, sem bônus)
 --   T:Invoke("earn", "gold", 5)    -- ganho do jogo: passa pela fórmula (upgrades, passes, buffs)
+--   T:Invoke("offline", 7200, 100) -- simula 2 h fora com renda base de 100 ouro/min
 --   T:Invoke("upgrade", "incubatorQueue", 2)  -- põe um upgrade no nível (ex.: fila da incubadora)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -42,6 +43,13 @@ function commands.earn(player, kind, amount)
 	local got = services.EconomyService.Earn(player, kind or "gold", amount or 5)
 	local total, base = services.EconomyService.Multiplier(player, kind or "gold")
 	return `entregou {got} (x{total}, base x{base}) base/min={services.EconomyService.BaseRate(player, kind or "gold")}`
+end
+
+function commands.offline(player, seconds, rate)
+	PlayerData.Set(player, "offlineRate", rate or 100)
+	local before = PlayerData.Get(player, "gold")
+	services.EconomyService.PayOffline(player, os.time() - (seconds or 7200))
+	return `ganhou {PlayerData.Get(player, "gold") - before} (limite {services.EconomyService.OfflineCap(player)} s)`
 end
 
 function commands.upgrade(player, id, level)

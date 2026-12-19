@@ -31,7 +31,8 @@ return {
 	settings = { master = 1, music = 0.8, sfx = 1, graphics = "auto" },
 
 	-- retorno
-	lastOnline = 0,
+	lastOnline = 0, -- atualizado a cada 5 s online (EconomyService) e ao sair
+	offlineRate = 0, -- ouro/min base (só upgrades e passes) pro ganho offline (EconomyService)
 	daily = { streak = 0, lastClaim = 0 },
 
 	-- segurança: compras já entregues (ProcessReceipt idempotente)

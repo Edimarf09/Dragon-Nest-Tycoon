@@ -14,6 +14,10 @@ local Premium = {
 		goldX2 = { name = "Gold x2 forever", robux = 299, id = 0, order = 6 },
 		xpX2 = { name = "XP x2 forever", robux = 299, id = 0, order = 6.1 },
 		goldXpX2 = { name = "Gold + XP x2 forever", robux = 449, id = 0, order = 6.2, includes = { "goldX2", "xpX2" } },
+		-- ganho offline: degraus (vale o maior). Ter o de 9 h bloqueia o de 3 h (replaces), mas dá pra subir pro de 21 h
+		offline3h = { name = "Offline earnings +3 h", robux = 99, id = 0, order = 6.5, grants = { offlineCap = 10800 } },
+		offline9h = { name = "Offline earnings +9 h", robux = 199, id = 0, order = 6.6, grants = { offlineCap = 32400 }, replaces = { "offline3h" } },
+		offline21h = { name = "Offline earnings +21 h", robux = 349, id = 0, order = 6.7, grants = { offlineCap = 75600 }, replaces = { "offline3h", "offline9h" } },
 		-- altar: mais tropas ao mesmo tempo (base 5, ouro +5, Robux +10). Pacotes incluem as partes
 		altarPlus1 = { name = "+1 troop on the altar", robux = 99, id = 0, order = 7, grants = { altarCap = 1 } },
 		altarPlus2 = { name = "+2 troops on the altar", robux = 199, id = 0, order = 8, grants = { altarCap = 2 } },
@@ -78,6 +82,9 @@ local INFO = { -- [chave] = { imagem, descrição }
 	altarPlus4 = { IMG.altar, "Your altar sends 4 more dragons to battle at the same time. Forever." },
 	altarBundle123 = { IMG.altar, "The +1, +2 and +3 altar passes together: 6 more dragons in battle. You can still buy +4 later!" },
 	altarBundleAll = { IMG.altar, "All four altar passes together: 10 more dragons in battle at the same time. Best value!" },
+	offline3h = { IMG.gold2, "Keep earning gold while you are away: +3 hours of offline earnings. Forever." },
+	offline9h = { IMG.gold2, "Keep earning gold while you are away: +9 hours of offline earnings (replaces +3 h). Forever." },
+	offline21h = { IMG.gold2, "Keep earning gold while you are away: +21 hours of offline earnings (replaces +3 h and +9 h). With the max upgrade: a full day! Forever." },
 	gold1 = { IMG.gold1, "Instantly get 5,000 gold." },
 	gold2 = { IMG.gold2, "Instantly get 30,000 gold." },
 	uncommonEgg = { IMG.rareEgg, "Get 1 Uncommon Egg. It hatches into a random uncommon dragon — see the odds below before buying." },

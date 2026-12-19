@@ -22,6 +22,17 @@ local function give(player: Player, key: string)
 	owned[player] = owned[player] or {}
 	owned[player][key] = true
 	for _, part in Premium.passes[key].includes or {} do owned[player][part] = true end
+	for _, old in Premium.passes[key].replaces or {} do owned[player][old] = true end -- degrau menor: bloqueado
+end
+
+-- maior bônus entre os passes (degraus que não somam, ex. offlineCap)
+function M.Max(player: Player, id: string): number
+	local n = 0
+	for key in owned[player] or {} do
+		local g = Premium.passes[key].grants
+		n = math.max(n, g and g[id] or 0)
+	end
+	return n
 end
 
 -- bônus que os passes dão (hatchSlots, incubatorQueue, keepEggProgress, altarCap)

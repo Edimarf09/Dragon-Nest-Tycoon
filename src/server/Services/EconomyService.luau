@@ -12,8 +12,10 @@ local Premium = require(game:GetService("ReplicatedStorage").Shared.Data.Premium
 
 local WINDOW = 300 -- segundos da média do ganho/min
 
+local OFFLINE_BASE = 3600 -- ganho offline: 1 h de base (+ upgrade offlineTime + maior passe offline)
+
 local M = {}
-local PremiumService
+local PremiumService, DataService
 local KIND = {
 	gold = { upgrade = "goldPerKill", pass = "goldX2", map = "GoldBuff", attr = "GoldPerMin", boostAttr = "GoldBoost" },
 	xp = { upgrade = "xpPerKill", pass = "xpX2", map = "XpBuff", attr = "XpPerMin", boostAttr = "XpBoost" },
@@ -93,11 +95,39 @@ function M.UseBoost(player: Player, key: string): (boolean, string?)
 	return true
 end
 
+-- limite do ganho offline em segundos
+function M.OfflineCap(player: Player): number
+	return OFFLINE_BASE + M.UpgradeBonus(player, "offlineTime") + PremiumService.Max(player, "offlineCap")
+end
+
+-- voltou: ganha a renda base salva pelo tempo fora (até o limite). Direto no ouro (já tem os bônus permanentes).
+function M.PayOffline(player: Player, last: number)
+	local rate = PlayerData.Get(player, "offlineRate")
+	if last <= 0 or rate <= 0 then return end
+	local away = os.time() - last
+	if away < 60 then return end
+	local cap = M.OfflineCap(player)
+	local gold = math.floor(rate * math.min(away, cap) / 60)
+	if gold <= 0 then return end
+	M.AddGold(player, gold)
+	local notify = game:GetService("ReplicatedStorage").Remotes:FindFirstChild("Notify")
+	local function hours(s) return string.format("%dh%02d", s // 3600, s % 3600 // 60) end
+	if notify then
+		notify:FireClient(player, `While you were away: +{gold} gold ({hours(math.min(away, cap))} of {hours(cap)} max)`)
+	end
+end
+
 function M.Init(all)
 	PremiumService = all.PremiumService
+	DataService = all.DataService
 end
 
 function M.Start()
+	DataService.OnLoaded(function(player)
+		local last = PlayerData.Get(player, "lastOnline") -- lê já: o loop abaixo atualiza a cada 5 s
+		task.wait(3) -- passes do Roblox carregando (PremiumService) + HUD pronto pro aviso
+		if player.Parent and PlayerData.IsLoaded(player) then M.PayOffline(player, last) end
+	end)
 	local function join(player)
 		history[player] = { gold = {}, xp = {}, joined = os.clock() }
 	end
@@ -119,6 +149,13 @@ function M.Start()
 					if left > 0 then PlayerData.Set(player, "boosts." .. kind, left - 1) end -- só online
 					player:SetAttribute(k.boostAttr, if left > 1 then left - 1 else nil) -- HUD: tempo restante
 					if tick5 then player:SetAttribute(k.attr, math.floor(rate(player, kind))) end
+				end
+				if tick5 then
+					PlayerData.Set(player, "lastOnline", os.time()) -- caiu o servidor: conta a partir daqui
+					local h = history[player]
+					if os.clock() - h.joined >= 60 then -- sessão curta não derruba a renda salva
+						PlayerData.Set(player, "offlineRate", M.BaseRate(player, "gold"))
+					end
 				end
 			end
 		end
