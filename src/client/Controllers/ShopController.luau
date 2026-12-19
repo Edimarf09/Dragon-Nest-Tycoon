@@ -18,7 +18,8 @@ local GOLD = Color3.fromRGB(255, 214, 64) -- preço em ouro
 -- ícone de cada upgrade (os sem ícone ficam na cor)
 local UPGRADE_IMG = {
 	goldPerKill = "rbxassetid://81440480051223", xpPerKill = "rbxassetid://134561647599677",
-	altarCap = "rbxassetid://76343889069271", incubatorQueue = "rbxassetid://120950026745411",
+	altarCap = "rbxassetid://84591482962961", incubatorQueue = "rbxassetid://73510150874876",
+	nestSpeed = "rbxassetid://78172534016695", offlineTime = "rbxassetid://94250034729028",
 }
 
 local function clear(cards)
@@ -70,7 +71,7 @@ function M.Start()
 	local shop = hud.ShopPanel
 	local shopWindow = Window.new(shop)
 	for i, tier in Shop.eggOrder do
-		Card.new(shop.Grid, { id = tier, name = Eggs.tiers[tier].name, color = Eggs.tiers[tier].color,
+		Card.new(shop.Grid, { id = tier, name = Eggs.tiers[tier].name, image = Eggs.tiers[tier].image,
 			price = Shop.eggs[tier] .. " gold", priceColor = GOLD, order = i, onClick = function()
 				local ok, result = remote:InvokeServer("egg", tier)
 				flash(shop, "SHOP", if ok then "Bought " .. result .. "!" else result)

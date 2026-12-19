@@ -4,12 +4,12 @@ local Eggs = {
 	-- hatch = segundos chocando
 	tiers = {
 		-- anyElements = choca também espécies de 2 elementos (as outras raridades: só básicas)
-		common = { name = "Common Egg", hatch = 60, color = Color3.fromRGB(235, 230, 210) },
-		uncommon = { name = "Uncommon Egg", hatch = 300, color = Color3.fromRGB(90, 200, 120) },
-		rare = { name = "Rare Egg", hatch = 900, color = Color3.fromRGB(60, 140, 255) },
-		epic = { name = "Epic Egg", hatch = 1800, color = Color3.fromRGB(160, 80, 240) },
-		legendary = { name = "Legendary Egg", hatch = 3600, color = Color3.fromRGB(255, 200, 50), anyElements = true },
-		mythic = { name = "Mythic Egg", hatch = 7200, color = Color3.fromRGB(255, 50, 50), anyElements = true },
+		common = { name = "Common Egg", hatch = 60, color = Color3.fromRGB(235, 230, 210), image = "rbxassetid://95686097136945" },
+		uncommon = { name = "Uncommon Egg", hatch = 300, color = Color3.fromRGB(90, 200, 120), image = "rbxassetid://96044217149302" },
+		rare = { name = "Rare Egg", hatch = 900, color = Color3.fromRGB(60, 140, 255), image = "rbxassetid://95577587281685" },
+		epic = { name = "Epic Egg", hatch = 1800, color = Color3.fromRGB(160, 80, 240), image = "rbxassetid://116054370862506" },
+		legendary = { name = "Legendary Egg", hatch = 3600, color = Color3.fromRGB(255, 200, 50), image = "rbxassetid://86188090414757", anyElements = true },
+		mythic = { name = "Mythic Egg", hatch = 7200, color = Color3.fromRGB(255, 50, 50), image = "rbxassetid://101335272723521", anyElements = true },
 	},
 
 	-- drop por tipo de bicho (Shared.Data.Mobs): chance de cair 1 ovo e o peso de cada raridade

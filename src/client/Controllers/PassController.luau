@@ -36,7 +36,7 @@ local function rewardCard(parent, r, id, order, price, priceColor)
 	local info = { id = id, name = Season.rewardName(r), order = order, price = price, priceColor = priceColor }
 	if r.gold then info.image = COIN
 	elseif r.item then info.image = Premium.products[r.item].image
-	elseif r.egg then info.color = Eggs.tiers[r.egg].color
+	elseif r.egg then info.image = Eggs.tiers[r.egg].image
 	elseif r.skin then info.color = SKIN_COLOR end
 	return Card.new(parent, info)
 end

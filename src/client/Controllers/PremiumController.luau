@@ -58,9 +58,26 @@ function M.Buy(key: string, arg: string?): (boolean, string?)
 	return result == true, err
 end
 
+-- baixa os ícones da loja em segundo plano ao entrar (abrir a loja não espera o download de cada card).
+-- PreloadAsync com o id solto ("rbxassetid://") falha pra imagem: precisa de um ImageLabel com ela.
+local function preloadIcons()
+	local list = {}
+	for _, t in { Premium.passes, Premium.products, require(Shared.Data.Eggs).tiers } do
+		for _, d in t do
+			if d.image then
+				local l = Instance.new("ImageLabel")
+				l.Image = d.image
+				table.insert(list, l)
+			end
+		end
+	end
+	game:GetService("ContentProvider"):PreloadAsync(list)
+end
+
 function M.Init(all)
 	controllers = all
 	task.spawn(loadPrices)
+	task.spawn(preloadIcons)
 end
 
 function M.Start()
