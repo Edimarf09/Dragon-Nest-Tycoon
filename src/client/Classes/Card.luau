@@ -1,6 +1,6 @@
 -- Card de loja (pai genérico: loja premium, loja de ouro, upgrades...). Visual no editor:
 -- ReplicatedStorage.UITemplates.Card (Button: Icon, NameBg.Label, Ribbon "OWNED", Dim | Price embaixo, fora do card).
---   local card = Card.new(grid, { id, name, image, price = "R$ 99", order, onClick })
+--   local card = Card.new(grid, { id, name, image, price = "R$ 99", order, onClick, color?, priceColor? })
 --   card:setOwned(true, "OWNED")  -- faixa vermelha diagonal, não clica
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,6 +13,8 @@ function Card.new(parent: Instance, info)
 	frame.Button.Icon.Image = info.image or ""
 	frame.Button.NameBg.Label.Text = info.name
 	frame.Price.Text = info.price or ""
+	if info.color then frame.Button.BackgroundColor3 = info.color end -- sem imagem: card na cor
+	if info.priceColor then frame.Price.TextColor3 = info.priceColor end
 	frame.LayoutOrder = info.order or 0
 	frame.Name = info.id or "Card"
 	frame.Button.Activated:Connect(function()

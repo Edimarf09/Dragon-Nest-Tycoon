@@ -1,7 +1,7 @@
 -- Loja em ouro (ovos) e Upgrades: cada uma com seu botão e sua janela (não misturar pra não confundir).
 -- Visual no editor: HUD.ShopButton/ShopPanel e HUD.UpgradesButton/UpgradesPanel
--- (mesmo esqueleto do InventoryPanel: Title, List.ItemTemplate com Color/ItemName/Where, Close).
--- Clicar na linha = comprar. O servidor (ShopService) valida e cobra.
+-- (Title, Grid de cards — Classes/Card —, Odds na loja, Close). Clicar no card = comprar (ouro: sem
+-- janela de confirmação). O servidor (ShopService) valida e cobra.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared").Data
@@ -10,26 +10,20 @@ local Upgrades = require(Shared.Upgrades)
 local Eggs = require(Shared.Eggs)
 local Species = require(Shared.Species)
 local Window = require(script.Parent.Parent.Classes.Window)
+local Card = require(script.Parent.Parent.Classes.Card)
 
 local player = Players.LocalPlayer
 local M = {}
+local GOLD = Color3.fromRGB(255, 214, 64) -- preço em ouro
+-- ícone de cada upgrade (os sem ícone ficam na cor)
+local UPGRADE_IMG = {
+	goldPerKill = "rbxassetid://81440480051223", xpPerKill = "rbxassetid://134561647599677",
+	altarCap = "rbxassetid://76343889069271", incubatorQueue = "rbxassetid://120950026745411",
+}
 
-local function row(panel, order: number, color: Color3, name: string, right: string, onClick)
-	local item = panel.List.ItemTemplate:Clone()
-	item.Name = "Row"
-	item.LayoutOrder = order
-	item.Color.BackgroundColor3 = color
-	item.ItemName.Text = name
-	item.Where.Text = right
-	item.Visible = true
-	if onClick then item.Activated:Connect(onClick) end
-	item.Parent = panel.List
-end
-
-local function clear(panel)
-	for _, c in panel.List:GetChildren() do
-		if c.Name == "Row" then c:Destroy() end
-	end
+local function clear(cards)
+	for _, c in cards do c:destroy() end
+	table.clear(cards)
 end
 
 local function flash(panel, title: string, text: string)
@@ -67,14 +61,15 @@ function M.Start()
 	local hud = player:WaitForChild("PlayerGui"):WaitForChild("HUD", math.huge)
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Shop")
 
-	-- loja: ovos por ouro
+	-- loja: ovos por ouro (1 clique compra; as chances ficam visíveis embaixo)
 	local shop = hud.ShopPanel
 	local shopWindow = Window.new(shop)
 	for i, tier in Shop.eggOrder do
-		row(shop, i, Eggs.tiers[tier].color, Eggs.tiers[tier].name, Shop.eggs[tier] .. " gold", function()
-			local ok, result = remote:InvokeServer("egg", tier)
-			flash(shop, "SHOP", if ok then "Bought " .. result .. "!" else result)
-		end)
+		Card.new(shop.Grid, { id = tier, name = Eggs.tiers[tier].name, color = Eggs.tiers[tier].color,
+			price = Shop.eggs[tier] .. " gold", priceColor = GOLD, order = i, onClick = function()
+				local ok, result = remote:InvokeServer("egg", tier)
+				flash(shop, "SHOP", if ok then "Bought " .. result .. "!" else result)
+			end })
 	end
 	local function shopOdds()
 		local lines = {}
@@ -87,27 +82,30 @@ function M.Start()
 	hud.ShopButton.Activated:Connect(function() shopWindow:toggle() end)
 	shop.Close.Activated:Connect(function() shopWindow:close() end)
 
-	-- upgrades: nível atual e preço do próximo (lista refeita a cada compra)
+	-- upgrades: nível atual e preço do próximo (cards refeitos a cada compra); no máximo = faixa MAX
 	local up = hud.UpgradesPanel
 	local upWindow = Window.new(up)
+	local cards = {}
 	local refresh
 	refresh = function()
-		clear(up)
+		clear(cards)
 		local state = remote:InvokeServer("get") -- { upgrades } (ou false se o servidor estiver ocupado)
 		local levels = if typeof(state) == "table" then state.upgrades else {}
 		local ids = {}
-		for id, def in Upgrades do
-			if not def.robux then table.insert(ids, id) end -- os de Robux ficam na loja premium
-		end
+		for id in Upgrades do table.insert(ids, id) end
 		table.sort(ids, function(a, b) return Upgrades[a].name < Upgrades[b].name end) -- ordem fixa
 		for order, id in ids do
 			local def = Upgrades[id]
 			local level = levels[id] or 0
-			local right = if level >= def.maxLevel then "MAX" else Shop.upgradeCost(def, level) .. " gold"
-			row(up, order, Color3.fromRGB(255, 205, 40), def.name .. "  Lv " .. level .. "/" .. def.maxLevel, right, function()
-				local bought, result = remote:InvokeServer("upgrade", id)
-				if bought then refresh() else flash(up, "UPGRADES", result) end
-			end)
+			local max = level >= def.maxLevel
+			local card = Card.new(up.Grid, { id = id, name = def.name .. "  Lv " .. level .. "/" .. def.maxLevel,
+				image = UPGRADE_IMG[id], color = Color3.fromRGB(70, 60, 30), order = order, priceColor = GOLD,
+				price = if max then "" else Shop.upgradeCost(def, level) .. " gold", onClick = function()
+					local bought, result = remote:InvokeServer("upgrade", id)
+					if bought then refresh() else flash(up, "UPGRADES", result) end
+				end })
+			card:setOwned(max, "MAX")
+			table.insert(cards, card)
 		end
 	end
 	hud.UpgradesButton.Activated:Connect(function()
