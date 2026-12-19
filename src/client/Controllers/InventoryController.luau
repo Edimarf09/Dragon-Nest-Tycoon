@@ -10,6 +10,7 @@ local Buildings = require(Shared.Buildings)
 local Eggs = require(Shared.Eggs)
 local Premium = require(Shared.Premium)
 local Window = require(script.Parent.Parent.Classes.Window)
+local Card = require(script.Parent.Parent.Classes.Card)
 
 local player = Players.LocalPlayer
 local M = {}
@@ -32,6 +33,11 @@ function M.WhereIs(uid: string): BasePart?
 	return nil
 end
 
+-- nome do ovo na lista: ovo comprado com Robux vem com 💎 (e fica num grupo separado)
+function M.EggLabel(egg): string
+	return (if egg.source == "robux" then "💎 " else "") .. Eggs.label(egg)
+end
+
 -- nome pra mostrar: "Fire Dragon ★★ ✨" (estrelas = qualidade, ✨ = shiny)
 function M.Label(dragon): string
 	return Species[dragon.species].name .. " " .. string.rep("★", Eggs.stars(dragon)) .. (if dragon.shiny then " ✨" else "")
@@ -48,6 +54,30 @@ function M.Start()
 	local template = panel.List.ItemTemplate
 	local window = Window.new(panel)
 	local tab = "Dragons"
+	local pickElement
+
+	-- ovo de elemento: escolhe o elemento (17 cards com o ícone) → vira ovo daquele dragão
+	local picker = gui:WaitForChild("ConfirmGui").ElementPicker
+	local pickerWindow = Window.new(picker)
+	local pickerCards = {}
+	picker.Close.Activated:Connect(function() pickerWindow:close() end)
+	pickElement = function(key)
+		for _, c in pickerCards do c:destroy() end
+		table.clear(pickerCards)
+		for i, element in Elements.list do
+			local sp = Species[element]
+			if not sp then continue end
+			local card = Card.new(picker.Grid, { id = element, name = sp.name:gsub(" Dragon", ""), order = i,
+				price = Eggs.tiers[sp.rarity].name:gsub(" Egg", ""), onClick = function()
+					local ok, err = remote:InvokeServer("use", key, element)
+					pickerWindow:close()
+					if not ok then panel.Title.Text = err or "Error" task.delay(1.5, function() panel.Title.Text = "INVENTORY" end) end
+				end })
+			Elements.icon(card.frame.Button.Icon, element)
+			table.insert(pickerCards, card)
+		end
+		pickerWindow:open()
+	end
 
 	local function rebuild()
 		for _, c in panel.List:GetChildren() do
@@ -71,8 +101,8 @@ function M.Start()
 					local use = if def.boost then function()
 						local ok, err = remote:InvokeServer("use", key)
 						if not ok then panel.Title.Text = err or "Error" task.delay(1.5, function() panel.Title.Text = "INVENTORY" end) end
-					end else nil
-					table.insert(rows, { def.name, (if def.boost then "Use · x" else "x") .. n, def.order, use })
+					end elseif def.eggPick then function() pickElement(key) end else nil
+					table.insert(rows, { def.name, (if use then "Use · x" else "x") .. n, def.order, use })
 				end
 			end
 			if #rows == 0 then table.insert(rows, { "Nothing here yet", "", 0 }) end
@@ -102,9 +132,9 @@ function M.Start()
 			local tier = Eggs.tiers[egg.tier]
 			local item = template:Clone()
 			item.Name = uid
-			item.LayoutOrder = 1000 -- ovos depois dos dragões
-			item.ItemName.Text = tier.name
-			item.Color.BackgroundColor3 = tier.color
+			item.LayoutOrder = if egg.source == "robux" then 2000 else 1000 -- ovos depois dos dragões; os de Robux por último
+			item.ItemName.Text = M.EggLabel(egg)
+			item.Color.BackgroundColor3 = if egg.species then Elements.color(egg.species) else tier.color
 			item.Where.Text = if egg.incubator then "Incubator" else "Free"
 			item.Visible = true
 			item.Parent = panel.List

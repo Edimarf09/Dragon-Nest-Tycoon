@@ -92,7 +92,7 @@ open = function(slot: BasePart)
 		for i, uid in queue do
 			local egg = Inventory.eggs[uid]
 			if not egg then continue end
-			local name = Eggs.tiers[egg.tier].name
+			local name = Inventory.EggLabel(egg)
 			if i > hatching then
 				dragonItem(name, "Queued #" .. (i - hatching) .. " · take out", i * 2, act("take", uid))
 				continue
@@ -115,7 +115,7 @@ open = function(slot: BasePart)
 		for uid, egg in Inventory.eggs do
 			if egg.incubator then continue end
 			free += 1
-			local name = Eggs.tiers[egg.tier].name
+			local name = Inventory.EggLabel(egg)
 			dragonItem(name, "Hatch now", 100 + free * 2, act("hatch", uid))
 			if queue[1] ~= "" then dragonItem(name, "Add to queue", 101 + free * 2, act("queue", uid)) end
 		end

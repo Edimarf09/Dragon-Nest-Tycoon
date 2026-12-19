@@ -49,10 +49,15 @@ function M.OddsText(tier: string): string
 end
 
 -- linha comum a todo ovo: qualidade e shiny
-function M.TraitsText(): string
+-- boosted = ovo de elemento (chances de Eggs.boosted)
+function M.TraitsText(boosted: boolean?): string
 	local q = {}
-	for _, e in Eggs.quality do table.insert(q, string.rep("★", e.stars) .. " " .. string.format("%g", e.chance * 100) .. "%") end
-	return "Quality: " .. table.concat(q, " · ") .. " · Shiny " .. string.format("%g", Eggs.shinyChance * 100) .. "%"
+	for _, e in Eggs.quality do
+		local chance = if boosted then Eggs.boosted.quality[e.id] else e.chance
+		table.insert(q, string.rep("★", e.stars) .. " " .. string.format("%g", chance * 100) .. "%")
+	end
+	local shiny = if boosted then Eggs.boosted.shinyChance else Eggs.shinyChance
+	return "Quality: " .. table.concat(q, " · ") .. " · Shiny " .. string.format("%g", shiny * 100) .. "%"
 end
 
 function M.Init(_all) end

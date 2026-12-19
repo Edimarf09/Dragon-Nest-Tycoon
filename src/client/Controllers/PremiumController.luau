@@ -54,8 +54,10 @@ function M.Start()
 		confirm.Title.Text = def.name
 		confirm.Image.Image = def.image or ""
 		confirm.Desc.Text = def.desc or ""
-		confirm.Odds.Text = if def.egg then controllers.ShopController.OddsText(def.egg) .. "\n" .. controllers.ShopController.TraitsText() else ""
-		confirm.Odds.Visible = def.egg ~= nil
+		confirm.Odds.Text = if def.egg then controllers.ShopController.OddsText(def.egg) .. "\n" .. controllers.ShopController.TraitsText()
+			elseif def.eggPick == "boosted" then "Species: the element you choose (100%)\n" .. controllers.ShopController.TraitsText(true)
+			else ""
+		confirm.Odds.Visible = confirm.Odds.Text ~= ""
 		confirm.Buy.Text = "BUY  R$ " .. def.robux
 		confirmWindow:open()
 	end

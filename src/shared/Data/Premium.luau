@@ -26,7 +26,12 @@ local Premium = {
 	products = {
 		gold1 = { name = "5,000 gold", robux = 49, id = 0, order = 20, gold = 5000, paidCurrency = true },
 		gold2 = { name = "30,000 gold", robux = 199, id = 0, order = 21, gold = 30000, paidCurrency = true },
+		uncommonEgg = { name = "Uncommon Egg", robux = 59, id = 0, order = 21.5, egg = "uncommon", randomItem = true },
 		rareEgg = { name = "Rare Egg", robux = 149, id = 0, order = 22, egg = "rare", randomItem = true },
+		-- ovo de elemento: vira ITEM; ao usar, a pessoa escolhe o elemento (espécie garantida).
+		-- eggPick "boosted" = qualidade/shiny sorteados com chance melhor | "great" = ★★★ fixo, sem sorteio
+		elementEgg = { name = "Element Egg", robux = 199, id = 0, order = 22.5, item = true, eggPick = "boosted", randomItem = true },
+		elementEgg3 = { name = "Element Egg ★★★", robux = 299, id = 0, order = 22.6, item = true, eggPick = "great" },
 		-- chocar agora: vira ITEM no inventário (items.<chave>); gasta no menu da incubadora,
 		-- no ovo chocando da mesma raridade
 		rushCommon = { name = "Hatch now (Common)", robux = 15, id = 0, order = 23, item = true },
@@ -75,7 +80,10 @@ local INFO = { -- [chave] = { imagem, descrição }
 	altarBundleAll = { IMG.altar, "All four altar passes together: 10 more dragons in battle at the same time. Best value!" },
 	gold1 = { IMG.gold1, "Instantly get 5,000 gold." },
 	gold2 = { IMG.gold2, "Instantly get 30,000 gold." },
+	uncommonEgg = { IMG.rareEgg, "Get 1 Uncommon Egg. It hatches into a random uncommon dragon — see the odds below before buying." },
 	rareEgg = { IMG.rareEgg, "Get 1 Rare Egg. It hatches into a random rare dragon — see the odds below before buying." },
+	elementEgg = { IMG.rareEgg, "Goes to your inventory. When used, YOU choose the element: the egg hatches that dragon, with much better quality and shiny odds (see below)." },
+	elementEgg3 = { IMG.rareEgg, "Goes to your inventory. When used, YOU choose the element: the egg hatches that dragon with ★★★ quality guaranteed. No luck involved." },
 	rushCommon = { IMG.rushCommon, "Goes to your inventory. Use it on a hatching Common Egg to finish it instantly." },
 	rushUncommon = { IMG.rushUncommon, "Goes to your inventory. Use it on a hatching Uncommon Egg to finish it instantly." },
 	rushRare = { IMG.rushRare, "Goes to your inventory. Use it on a hatching Rare Egg to finish it instantly." },

@@ -72,19 +72,23 @@ function M.RollSpecies(tier: string): string
 end
 
 -- qualidade + shiny ao chocar. parentShiny: ovo de cruzamento com pai/mãe shiny (chance maior, nunca garantido)
-function M.RollTraits(parentShiny: boolean)
+-- boosted: ovo de elemento (Robux), chances de Eggs.boosted
+function M.RollTraits(parentShiny: boolean, boosted: boolean?)
 	local r, quality = math.random(), "normal"
 	for _, q in Eggs.quality do
-		r -= q.chance
+		r -= if boosted then Eggs.boosted.quality[q.id] else q.chance
 		if r <= 0 then quality = q.id break end
 	end
-	local chance = if parentShiny then Eggs.shinyParentChance else Eggs.shinyChance
+	local chance = if boosted then Eggs.boosted.shinyChance elseif parentShiny then Eggs.shinyParentChance else Eggs.shinyChance
 	return { quality = quality, shiny = math.random() < chance or nil }
 end
 
-function M.AddEgg(player: Player, tier: string, source: string): string
+-- extra (ovo de elemento): { species, quality? (fixa, sem sorteio) ou boosted = true }
+function M.AddEgg(player: Player, tier: string, source: string, extra: { [string]: any }?): string
 	local uid = HttpService:GenerateGUID(false)
-	PlayerData.Set(player, "eggs." .. uid, { tier = tier, source = source, progress = 0 })
+	local egg = { tier = tier, source = source, progress = 0 }
+	for k, v in extra or {} do egg[k] = v end
+	PlayerData.Set(player, "eggs." .. uid, egg)
 	return uid
 end
 
@@ -231,7 +235,8 @@ local function step(player: Player)
 			end
 			if not best then break end
 			local egg = PlayerData.Get(player, "eggs." .. inc.queue[best])
-			local species, traits = M.RollSpecies(egg.tier), M.RollTraits(false)
+			local species = egg.species or M.RollSpecies(egg.tier)
+			local traits = if egg.quality then { quality = egg.quality } else M.RollTraits(false, egg.boosted)
 			InventoryService.AddDragon(player, species, traits)
 			if player.Parent then
 				notify:FireClient(player, "Hatched: " .. Species[species].name .. " " .. string.rep("★", Eggs.stars(traits)) .. (if traits.shiny then " ✨ SHINY!" else ""))

@@ -32,6 +32,11 @@ local Eggs = {
 	-- shiny: visual diferente + força (multiplica com a qualidade). Não herda no cruzamento;
 	-- pai/mãe shiny só aumentam a chance (shinyParentChance).
 	shinyChance = 0.001,
+	-- ovo de elemento (Robux): espécie escolhida e chances melhores (ainda é sorteio → mostra as chances)
+	boosted = {
+		shinyChance = 0.05,
+		quality = { normal = 0.40, good = 0.35, great = 0.20, perfect = 0.05 },
+	},
 	shinyParentChance = 0.01,
 	shinyPower = 2,
 
@@ -54,6 +59,17 @@ function Eggs.odds(tier: string, bossElements: { string }): { { any } }
 	for _, e in list do e[2] = e[2] / total * 100 end
 	table.sort(list, function(a, b) return a[2] > b[2] or (a[2] == b[2] and a[1] < b[1]) end)
 	return list
+end
+
+-- nome do ovo: "Rare Egg", "Fire Egg", "Fire Egg ★★★" (espécie/qualidade fixas = ovo de Robux)
+function Eggs.label(egg): string
+	if not egg.species then return Eggs.tiers[egg.tier].name end
+	local Species = require(script.Parent.Species)
+	local name = Species[egg.species].name:gsub(" Dragon", "") .. " Egg"
+	for _, q in Eggs.quality do
+		if q.id == egg.quality then name ..= " " .. string.rep("★", q.stars) end
+	end
+	return name
 end
 
 -- força do dragão (multiplica vida e dano da tropa). Dragão antigo sem qualidade = normal.
