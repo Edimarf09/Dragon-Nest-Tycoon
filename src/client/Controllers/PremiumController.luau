@@ -1,5 +1,6 @@
 -- Loja premium (Robux): passes e produtos (Shared.Data.Premium). Por enquanto só no Studio (Config.premiumShop).
--- Visual no editor: HUD.PremiumButton / PremiumPanel (Title, List.ItemTemplate, Odds, Close).
+-- Visual no editor: HUD.PremiumButton / PremiumPanel (Title, Tabs Passes/Boosts/Items, Grid de cards, Odds, Close)
+-- e ConfirmGui.ConfirmPanel (Title, Image, Desc, Odds, Buy, Cancel), numa ScreenGui por cima. Card: Classes/Card.
 -- O servidor (PremiumService) decide: compra simulada no Studio (id 0) ou "prompt" = abre a janela do Roblox.
 -- O "chocar agora" fica no menu da incubadora (BuildController chama M.Buy).
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -9,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Premium = require(Shared.Data.Premium)
 local Config = require(Shared.Config)
 local Window = require(script.Parent.Parent.Classes.Window)
+local Card = require(script.Parent.Parent.Classes.Card)
 
 local player = Players.LocalPlayer
 local M = {}
@@ -41,38 +43,62 @@ function M.Start()
 	remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Premium")
 	panel = hud.PremiumPanel
 	local window = Window.new(panel)
-	local template = panel.List.ItemTemplate
+	local confirm = player.PlayerGui:WaitForChild("ConfirmGui").ConfirmPanel -- tela própria, por cima de tudo
+	local confirmWindow = Window.new(confirm)
+	local tab, state, cards = "Passes", nil, {}
+
+	-- janela de confirmação: descrição completa (+ chances se for aleatório) → só então compra
+	local pending
+	local function ask(key, def)
+		pending = key
+		confirm.Title.Text = def.name
+		confirm.Image.Image = def.image or ""
+		confirm.Desc.Text = def.desc or ""
+		confirm.Odds.Text = if def.egg then controllers.ShopController.OddsText(def.egg) .. "\n" .. controllers.ShopController.TraitsText() else ""
+		confirm.Odds.Visible = def.egg ~= nil
+		confirm.Buy.Text = "BUY  R$ " .. def.robux
+		confirmWindow:open()
+	end
+	confirm.Buy.Activated:Connect(function()
+		confirmWindow:close()
+		local ok, err = M.Buy(pending)
+		if not ok then panel.Title.Text = err or "Error" task.delay(1.5, function() panel.Title.Text = "PREMIUM" end) end
+	end)
+	confirm.Cancel.Activated:Connect(function() confirmWindow:close() end)
+
+	-- passe já tem, ou pacote com alguma parte que já tem → faixa OWNED
+	local function owned(key)
+		local def = Premium.passes[key]
+		if not def then return false end
+		if state.owned[key] then return true end
+		for _, part in def.includes or {} do
+			if state.owned[part] then return true end
+		end
+		return false
+	end
 
 	refresh = function()
-		for _, c in panel.List:GetChildren() do
-			if c.Name == "Row" then c:Destroy() end
-		end
-		local state = remote:InvokeServer("get")
+		state = remote:InvokeServer("get")
 		if typeof(state) ~= "table" then return end
-		local function row(key, def, right)
-			local item = template:Clone()
-			item.Name = "Row"
-			item.LayoutOrder = def.order
-			item.Color.BackgroundColor3 = Color3.fromRGB(80, 200, 255)
-			item.ItemName.Text = def.name
-			item.Where.Text = right
-			item.Visible = true
-			item.Activated:Connect(function()
-				local ok, err = M.Buy(key)
-				if not ok then panel.Title.Text = err or "Error" task.delay(1.5, function() panel.Title.Text = "PREMIUM" end) end
-			end)
-			item.Parent = panel.List
+		for _, c in cards do c:destroy() end
+		cards = {}
+		for _, b in panel.Tabs:GetChildren() do
+			if b:IsA("GuiButton") then b.BackgroundTransparency = if b.Name == tab then 0 else 0.6 end
 		end
-		for key, def in Premium.passes do
-			row(key, def, if state.owned[key] then "Owned" else "R$ " .. def.robux)
+		local function add(key, def)
+			if Premium.tab(key) ~= tab or not def.order then return end
+			if state.restricted and (def.randomItem or def.paidCurrency) then return end -- país que proíbe
+			local card = Card.new(panel.Grid, { id = key, name = def.name, image = def.image, price = "R$ " .. def.robux, order = def.order * 10,
+				onClick = function() ask(key, def) end })
+			card:setOwned(owned(key))
+			table.insert(cards, card)
 		end
-		for key, def in Premium.products do
-			if def.order and not (state.restricted and (def.randomItem or def.paidCurrency)) then
-				row(key, def, "R$ " .. def.robux)
-			end
-		end
-		-- chances do ovo pago (só se ele aparece)
-		panel.Odds.Text = if state.restricted then "" else controllers.ShopController.OddsText("rare") .. "\n" .. controllers.ShopController.TraitsText()
+		for key, def in Premium.passes do add(key, def) end
+		for key, def in Premium.products do add(key, def) end
+		panel.Odds.Text = if tab == "Items" and not state.restricted then "Odds are shown before every egg purchase." else ""
+	end
+	for _, b in panel.Tabs:GetChildren() do
+		if b:IsA("GuiButton") then b.Activated:Connect(function() tab = b.Name refresh() end) end
 	end
 	hud.PremiumButton.Activated:Connect(function()
 		if window:toggle() then refresh() end

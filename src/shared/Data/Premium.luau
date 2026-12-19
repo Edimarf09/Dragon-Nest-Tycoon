@@ -50,6 +50,55 @@ for i, b in BOOSTS do
 	Premium.products["goldXpBoost" .. suffix] = { name = "Gold + XP x2 · " .. label, robux = bundle, id = 0, order = 50 + i, boost = { gold = s, xp = s } }
 end
 
+-- imagem (card da loja) e descrição (janela de confirmação). Arquivos em assets/store e assets/icons.
+local IMG = {
+	incubator1 = "rbxassetid://120950026745411", incubator2 = "rbxassetid://99015428733485",
+	keep = "rbxassetid://79708885268780", goldX2 = "rbxassetid://79571152169062", altar = "rbxassetid://76343889069271",
+	gold1 = "rbxassetid://109779291264545", gold2 = "rbxassetid://91127552642916", rareEgg = "rbxassetid://86158103283774",
+	rushCommon = "rbxassetid://116291066750641", rushUncommon = "rbxassetid://119421933317440", rushRare = "rbxassetid://111074865044865",
+	goldbar = "rbxassetid://81440480051223", xp = "rbxassetid://134561647599677", goldXp = "rbxassetid://85702011804836",
+}
+local INFO = { -- [chave] = { imagem, descrição }
+	hatchPlus1 = { IMG.incubator1, "Hatch 1 more egg at the same time in every incubator. Forever." },
+	hatchPlus2 = { IMG.incubator2, "Hatch 2 more eggs at the same time in every incubator. Forever." },
+	hatchBundle = { IMG.incubator2, "Both incubator passes together: hatch 3 more eggs at the same time. Cheaper than buying them apart!" },
+	queuePlus10 = { IMG.incubator1, "Every incubator queue holds 10 more eggs waiting to hatch. Forever." },
+	keepEggProgress = { IMG.keep, "Taking an egg out of the incubator no longer resets it: it keeps its hatching progress. Forever." },
+	goldX2 = { IMG.goldX2, "Double ALL the gold you earn. Forever." },
+	xpX2 = { IMG.xp, "Double ALL the XP you earn. Forever." },
+	goldXpX2 = { IMG.goldXp, "Gold x2 and XP x2 together, forever. Cheaper than buying them apart!" },
+	altarPlus1 = { IMG.altar, "Your altar sends 1 more dragon to battle at the same time. Forever." },
+	altarPlus2 = { IMG.altar, "Your altar sends 2 more dragons to battle at the same time. Forever." },
+	altarPlus3 = { IMG.altar, "Your altar sends 3 more dragons to battle at the same time. Forever." },
+	altarPlus4 = { IMG.altar, "Your altar sends 4 more dragons to battle at the same time. Forever." },
+	altarBundle123 = { IMG.altar, "The +1, +2 and +3 altar passes together: 6 more dragons in battle. You can still buy +4 later!" },
+	altarBundleAll = { IMG.altar, "All four altar passes together: 10 more dragons in battle at the same time. Best value!" },
+	gold1 = { IMG.gold1, "Instantly get 5,000 gold." },
+	gold2 = { IMG.gold2, "Instantly get 30,000 gold." },
+	rareEgg = { IMG.rareEgg, "Get 1 Rare Egg. It hatches into a random rare dragon — see the odds below before buying." },
+	rushCommon = { IMG.rushCommon, "Goes to your inventory. Use it on a hatching Common Egg to finish it instantly." },
+	rushUncommon = { IMG.rushUncommon, "Goes to your inventory. Use it on a hatching Uncommon Egg to finish it instantly." },
+	rushRare = { IMG.rushRare, "Goes to your inventory. Use it on a hatching Rare Egg to finish it instantly." },
+}
+for key, info in INFO do
+	local def = Premium.passes[key] or Premium.products[key]
+	def.image, def.desc = info[1], info[2]
+end
+for key, def in Premium.products do -- boosts: ícone da barra de ouro / estrela de XP
+	if def.boost then
+		local secs = def.boost.gold or def.boost.xp
+		def.image = if def.boost.gold and def.boost.xp then IMG.goldXp elseif def.boost.gold then IMG.goldbar else IMG.xp
+		def.desc = "Goes to your inventory. When used, doubles your " .. (if def.boost.gold and def.boost.xp then "gold and XP"
+			elseif def.boost.gold then "gold" else "XP") .. " for " .. secs // 60 .. " minutes of play time (only counts while online). Using more adds time."
+	end
+end
+
+-- aba da loja premium: Passes (permanentes) | Boosts | Items
+function Premium.tab(key: string): string
+	if Premium.passes[key] then return "Passes" end
+	return if Premium.products[key].boost then "Boosts" else "Items"
+end
+
 -- item que choca um ovo dessa raridade: "rare" → "rushRare"
 function Premium.rushKey(tier: string): string
 	return "rush" .. tier:sub(1, 1):upper() .. tier:sub(2)
