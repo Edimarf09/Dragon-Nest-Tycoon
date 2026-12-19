@@ -105,7 +105,7 @@ open = function(slot: BasePart)
 			if have > 0 then
 				dragonItem("↳ Use Hatch now", "x" .. have, i * 2 + 1, act("rush", uid))
 			elseif Config.premiumShop then -- não tem: compra (cai no inventário e a linha vira "Use")
-				dragonItem("↳ Hatch now", "R$ " .. Premium.products[key].robux, i * 2 + 1, function()
+				dragonItem("↳ Hatch now", Premium_.PriceText(key), i * 2 + 1, function()
 					local ok, err = Premium_.Buy(key)
 					if not ok then flash(err or "Error") end
 				end)

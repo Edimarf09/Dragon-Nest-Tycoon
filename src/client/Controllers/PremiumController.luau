@@ -14,6 +14,36 @@ local Card = require(script.Parent.Parent.Classes.Card)
 
 local player = Players.LocalPlayer
 local M = {}
+local ROBUX = utf8.char(0xE002) -- ícone do Robux nas fontes do Roblox ("R$" no Brasil = reais)
+
+-- preço que o Roblox cobra DESTE jogador (preço regional: muda por país e periodicamente).
+-- Lido no client (GetProductInfoAsync, PriceInRobux), como a doc de Regional Pricing manda. Guardado na sessão.
+-- id 0 (ainda não criado) ou falha = preço padrão da tabela.
+local prices = {} -- [chave] = Robux
+local priceChanged = Instance.new("BindableEvent")
+M.PriceChanged = priceChanged.Event
+local function def(key) return Premium.passes[key] or Premium.products[key] end
+function M.Price(key: string): number
+	return prices[key] or def(key).robux
+end
+function M.PriceText(key: string): string
+	return ROBUX .. " " .. M.Price(key)
+end
+local function loadPrices()
+	for _, list in { Premium.passes, Premium.products } do
+		for key, d in list do
+			if d.id ~= 0 then
+				task.spawn(function()
+					local ok, info = pcall(MarketplaceService.GetProductInfoAsync, MarketplaceService, d.id, Enum.InfoType.Product)
+					if ok and info and info.PriceInRobux then
+						prices[key] = info.PriceInRobux
+						priceChanged:Fire(key)
+					end
+				end)
+			end
+		end
+	end
+end
 local controllers
 local remote, panel, refresh
 
@@ -30,6 +60,7 @@ end
 
 function M.Init(all)
 	controllers = all
+	task.spawn(loadPrices)
 end
 
 function M.Start()
@@ -53,7 +84,7 @@ function M.Start()
 			elseif def.eggPick == "boosted" then "Species: the element you choose (100%)\n" .. controllers.ShopController.TraitsText(true)
 			else ""
 		confirm.Odds.Visible = confirm.Odds.Text ~= ""
-		confirm.Buy.Text = "BUY  R$ " .. def.robux
+		confirm.Buy.Text = "BUY  " .. M.PriceText(key)
 		confirmWindow:open()
 	end
 	confirm.Buy.Activated:Connect(function()
@@ -85,7 +116,7 @@ function M.Start()
 		local function add(key, def)
 			if Premium.tab(key) ~= tab or not def.order then return end
 			if state.restricted and (def.randomItem or def.paidCurrency) then return end -- país que proíbe
-			local card = Card.new(panel.Grid, { id = key, name = def.name, image = def.image, price = "R$ " .. def.robux, order = def.order * 10,
+			local card = Card.new(panel.Grid, { id = key, name = def.name, image = def.image, price = M.PriceText(key), order = def.order * 10,
 				onClick = function() ask(key, def) end })
 			card:setOwned(owned(key))
 			table.insert(cards, card)
@@ -101,6 +132,13 @@ function M.Start()
 		if window:toggle() then refresh() end
 	end)
 	panel.Close.Activated:Connect(function() window:close() end)
+	-- preço regional chegou do Roblox: redesenha (vários chegam juntos → 1 redesenho)
+	local pending = false
+	M.PriceChanged:Connect(function()
+		if pending or not panel.Visible then return end
+		pending = true
+		task.defer(function() pending = false refresh() end)
+	end)
 	-- compra de verdade terminou: atualiza (permanentes "Owned"; o recibo chega no servidor logo depois)
 	MarketplaceService.PromptProductPurchaseFinished:Connect(function(_, _, bought)
 		if bought and panel.Visible then task.wait(1) refresh() end

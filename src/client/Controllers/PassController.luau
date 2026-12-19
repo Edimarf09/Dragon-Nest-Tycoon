@@ -90,7 +90,7 @@ function M.Start()
 			.. `\nTier {tier}/{#Season.tiers} · {if tier >= #Season.tiers then "MAX" else `{s.xp % Season.tierXp}/{Season.tierXp} XP`}`
 			.. (if season.premium then " · PREMIUM ✓" else "")
 		pass.BuyPremium.Visible = Config.premiumShop and not season.premium and quests.seasonActive
-		pass.BuyPremium.Text = "GET PREMIUM  R$ " .. Premium.products[Season.productKey].robux
+		pass.BuyPremium.Text = "GET PREMIUM  " .. controllers.PremiumController.PriceText(Season.productKey)
 		for _, b in pass.Tabs:GetChildren() do
 			if b:IsA("GuiButton") then b.BackgroundTransparency = if b.Name == tab then 0 else 0.6 end
 		end
