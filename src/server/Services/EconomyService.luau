@@ -50,7 +50,7 @@ function M.Multiplier(player: Player, kind: string): (number, number)
 end
 
 -- ganho do jogo (kill, construção, quest, boss...): aplica a fórmula e entrega. Retorna o que entregou.
-function M.Earn(player: Player, kind: string, amount: number): number
+function M.Earn(player: Player, kind: string, amount: number, spike: boolean?): number
 	if not PlayerData.IsLoaded(player) or amount <= 0 then return 0 end
 	local total, base = M.Multiplier(player, kind)
 	local c = carry[player] or { gold = 0, xp = 0 }
@@ -67,7 +67,8 @@ function M.Earn(player: Player, kind: string, amount: number): number
 		end
 	end
 	local h = history[player]
-	if h then table.insert(h[kind], { os.clock(), amount * total, amount * base }) end
+	-- spike = ganho raro (boss): conta no ganho/min do HUD, mas NÃO na renda base (offline e pacotes de ouro)
+	if h then table.insert(h[kind], { os.clock(), amount * total, if spike then 0 else amount * base }) end
 	return whole
 end
 
@@ -88,6 +89,15 @@ end
 function M.BaseRate(player: Player, kind: string): number
 	local _, base = rate(player, kind)
 	return base
+end
+
+-- pacote de ouro: N minutos da renda base (a maior entre a sessão atual e a última salva), com piso
+local PACK_MIN_RATE = 100 -- ouro/min mínimo (novato não compra pacote minúsculo). PROVISÓRIO
+local function packRate(player: Player): number
+	return math.max(M.BaseRate(player, "gold"), PlayerData.Get(player, "offlineRate") or 0, PACK_MIN_RATE)
+end
+function M.PackGold(player: Player, minutes: number): number
+	return math.floor(packRate(player) * minutes)
 end
 
 -- usa um item de boost do inventário: soma o tempo (Shared.Data.Premium products.<key>.boost)
@@ -162,6 +172,7 @@ function M.Start()
 					if os.clock() - h.joined >= 60 then -- sessão curta não derruba a renda salva
 						PlayerData.Set(player, "offlineRate", M.BaseRate(player, "gold"))
 					end
+					player:SetAttribute("GoldPackRate", packRate(player)) -- tela de compra mostra quanto vem (mesma conta)
 				end
 			end
 		end

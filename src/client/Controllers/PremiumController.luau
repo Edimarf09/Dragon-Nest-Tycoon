@@ -102,7 +102,8 @@ function M.Start()
 		confirm.Title.Text = def.name
 		confirm.Image.Visible = true
 		confirm.Image.Image = def.image or ""
-		confirm.Desc.Text = def.desc or ""
+		confirm.Desc.Text = (def.desc or "") .. (if def.goldMinutes
+			then "\nYou get: " .. math.floor((player:GetAttribute("GoldPackRate") or 0) * def.goldMinutes) .. " gold" else "")
 		confirm.Odds.Text = if def.egg then controllers.ShopController.OddsText(def.egg) .. "\n" .. controllers.ShopController.TraitsText()
 			elseif def.eggPick == "boosted" then "Species: the element you choose (100%)\n" .. controllers.ShopController.TraitsText(true)
 			else ""
@@ -150,6 +151,7 @@ function M.Start()
 		local function add(key, def)
 			if Premium.tab(key) ~= tab or not def.order then return end
 			if state.restricted and (def.randomItem or def.paidCurrency) then return end -- país que proíbe
+			if def.id == 0 and not game:GetService("RunService"):IsStudio() then return end -- ainda sem produto no Roblox
 			local card = Card.new(panel.Grid, { id = key, name = def.name, image = def.image, price = M.PriceText(key), order = def.order * 10,
 				onClick = function() ask(key, def) end })
 			card:setOwned(owned(key))

@@ -62,8 +62,8 @@ local function grant(player: Player, key: string): boolean
 	local def = Premium.products[key]
 	if def.seasonPass then
 		return SeasonService.GrantPremium(player, key) -- temporada acabou/errada = não entrega
-	elseif def.gold then
-		EconomyService.AddGold(player, def.gold)
+	elseif def.goldMinutes then
+		EconomyService.AddGold(player, EconomyService.PackGold(player, def.goldMinutes))
 	elseif def.egg then
 		HatchService.AddEgg(player, def.egg, "robux")
 	elseif def.items then -- pacote de itens: cada um vai pro inventário

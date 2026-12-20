@@ -35,6 +35,10 @@ function commands.killBoss(player)
 	return "boss morto"
 end
 
+function commands.pack(player, minutes) -- quanto o pacote de ouro de N min daria (sem entregar)
+	return services.EconomyService.PackGold(player, minutes or 30)
+end
+
 function commands.gold(player, amount)
 	return services.EconomyService.AddGold(player, amount or 1000)
 end

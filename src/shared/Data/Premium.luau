@@ -30,8 +30,14 @@ local Premium = {
 	},
 	-- developer products (compra repetida; ProcessReceipt com PurchaseId salvo = nunca entrega 2x)
 	products = {
-		gold1 = { name = "5,000 gold", robux = 49, id = 0, order = 20, gold = 5000, paidCurrency = true },
-		gold2 = { name = "30,000 gold", robux = 199, id = 0, order = 21, gold = 30000, paidCurrency = true },
+		-- pacote de ouro = ouro de N minutos de jogo pela renda do jogador (EconomyService.PackGold, com piso)
+		gold1 = { name = "Gold · 30 min", robux = 49, id = 0, order = 20, goldMinutes = 30, paidCurrency = true },
+		gold2 = { name = "Gold · 1 h", robux = 89, id = 0, order = 20.1, goldMinutes = 60, paidCurrency = true },
+		gold3 = { name = "Gold · 2 h", robux = 159, id = 0, order = 20.2, goldMinutes = 120, paidCurrency = true },
+		gold4 = { name = "Gold · 3 h", robux = 219, id = 0, order = 20.3, goldMinutes = 180, paidCurrency = true },
+		gold5 = { name = "Gold · 6 h", robux = 399, id = 0, order = 20.4, goldMinutes = 360, paidCurrency = true },
+		gold6 = { name = "Gold · 12 h", robux = 699, id = 0, order = 20.5, goldMinutes = 720, paidCurrency = true },
+		gold7 = { name = "Gold · 24 h", robux = 1199, id = 0, order = 20.6, goldMinutes = 1440, paidCurrency = true },
 		uncommonEgg = { name = "Uncommon Egg", robux = 59, id = 0, order = 21.5, egg = "uncommon", randomItem = true },
 		rareEgg = { name = "Rare Egg", robux = 149, id = 0, order = 22, egg = "rare", randomItem = true },
 		epicEgg = { name = "Epic Egg", robux = 299, id = 0, order = 22.1, egg = "epic", randomItem = true },
@@ -77,6 +83,11 @@ end
 -- ids dos developer products criados no Creator Hub (Monetization → Developer Products, todos Unlisted).
 -- Item novo fica com id = 0 (compra simulada no Studio) até entrar aqui.
 local IDS = {
+	gold3 = 3748866212,
+	gold4 = 3748867364,
+	gold5 = 3748868829,
+	gold6 = 3748869727,
+	gold7 = 3748870631,
 	breedNow = 3748815182,
 	luckyBreed = 3748825168,
 	breedLuckyBundle = 3748825677,
@@ -133,6 +144,11 @@ end
 -- ícone de cada item (card da loja/inventário): assets/game/<chave>.png (fundo transparente; o original de
 -- fundo branco, pro Creator Hub, fica em Concepts/images/icones).
 local ICONS = {
+	gold3 = "rbxassetid://119252608501186",
+	gold4 = "rbxassetid://115285809966697",
+	gold5 = "rbxassetid://136163505454880",
+	gold6 = "rbxassetid://115598451686751",
+	gold7 = "rbxassetid://108126510409837",
 	breedNow = "rbxassetid://113581438298404",
 	luckyBreed = "rbxassetid://88492549726250",
 	breedLuckyBundle = "rbxassetid://115567987727524",
@@ -145,8 +161,8 @@ local ICONS = {
 	elementEgg = "rbxassetid://112203157336060",
 	elementEgg3 = "rbxassetid://131032339980427",
 	epicEgg = "rbxassetid://76526407592265",
-	gold1 = "rbxassetid://98795615758441",
-	gold2 = "rbxassetid://123290755436569",
+	gold1 = "rbxassetid://107186474506303",
+	gold2 = "rbxassetid://72138354763703",
 	goldBoost1h = "rbxassetid://132018497999414",
 	goldBoost2h = "rbxassetid://125524730765767",
 	goldBoost30m = "rbxassetid://127770339980972",
@@ -203,8 +219,7 @@ local DESC = { -- [chave] = descrição (janela de confirmação)
 	offline3h = "Keep earning gold while you are away: +3 hours of offline earnings. Forever.",
 	offline9h = "Keep earning gold while you are away: +9 hours of offline earnings (replaces +3 h). Forever.",
 	offline21h = "Keep earning gold while you are away: +21 hours of offline earnings (replaces +3 h and +9 h). With the max upgrade: a full day! Forever.",
-	gold1 = "Instantly get 5,000 gold.",
-	gold2 = "Instantly get 30,000 gold.",
+
 	uncommonEgg = "Get 1 Uncommon Egg. It hatches into a random uncommon dragon — see the odds below before buying.",
 	rareEgg = "Get 1 Rare Egg. It hatches into a random rare dragon — see the odds below before buying.",
 	epicEgg = "Get 1 Epic Egg. It hatches into a random epic dragon — see the odds below before buying.",
@@ -226,6 +241,11 @@ for key, def in Premium.products do
 		local secs = def.boost.gold or def.boost.xp
 		def.desc = "Goes to your inventory. When used, doubles your " .. (if def.boost.gold and def.boost.xp then "gold and XP"
 			elseif def.boost.gold then "gold" else "XP") .. " for " .. secs // 60 .. " minutes of play time (only counts while online). Using more adds time."
+	end
+	if def.goldMinutes then
+		local m = def.goldMinutes
+		def.desc = "Instantly get the gold you would earn in " .. (if m < 60 then m .. " minutes" elseif m == 60 then "1 hour" else m // 60 .. " hours")
+			.. " of play (based on your current income, without temporary boosts)."
 	end
 end
 

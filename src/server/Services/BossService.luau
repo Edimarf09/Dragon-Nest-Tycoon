@@ -14,7 +14,8 @@ local Elements = require(Shared.Elements)
 local Economy = require(Shared.Economy)
 
 local M = {}
-local BattleService, HatchService
+local BattleService, HatchService, EconomyService
+local Mobs = require(Shared.Mobs)
 local pair = {} -- elementos do boss atual/próximo
 local skipWait = false -- Test: pula a contagem
 local ring = {} -- [mob] = true: bichos vivos no anel
@@ -79,8 +80,18 @@ local function spawnBoss()
 	boss = BattleService.spawnMob("worldBoss", nil, base.Position + Vector3.yAxis * (base.Size.X / 2 + 8), {
 		onDeath = function()
 			HatchService.BossDrops(boss.contribution)
+			-- ouro e XP divididos pela % de dano de cada um (o último golpe não leva nada a mais)
+			local total = 0
+			for _, d in boss.contribution do total += d end
+			for player, d in boss.contribution do
+				if player.Parent and total > 0 then
+					EconomyService.Earn(player, "gold", Mobs.worldBoss.gold * d / total, true)
+					EconomyService.Earn(player, "xp", Mobs.worldBoss.xp * d / total, true)
+				end
+			end
 		end,
 	})
+	boss.gold, boss.xp = 0, 0 -- recompensa sai no onDeath, não pro último golpe
 	-- contribuição de dano de cada jogador (drop por participação)
 	boss.contribution = {}
 	local takeDamage = boss.takeDamage
@@ -122,6 +133,7 @@ function M.Current() return M.boss end
 function M.Init(all)
 	BattleService = all.BattleService
 	HatchService = all.HatchService
+	EconomyService = all.EconomyService
 end
 
 function M.Start()

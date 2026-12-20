@@ -40,7 +40,7 @@ Quests.game = {
 		{ id = "gd_build", text = "Build %d building", stat = "builds", goal = 1, reward = { gold = 500 } },
 		{ id = "gd_boss2", text = "Fight %d World Bosses", stat = "bossKills", goal = 2, reward = { egg = "rare" } },
 	} },
-	weekly = { pick = 3, bonus = { egg = "epic" }, pool = {
+	weekly = { pick = 3, bonus = { item = "luckyBreed" }, pool = { -- bônus = Lucky Bond (Epic ficou raro de novo)
 		{ id = "gw_kills", text = "Defeat %d monsters", stat = "kills", goal = 1200, reward = { gold = 8000 } },
 		{ id = "gw_boss", text = "Fight %d World Bosses", stat = "bossKills", goal = 3, reward = { egg = "rare" } },
 		{ id = "gw_hatch", text = "Hatch %d eggs", stat = "hatches", goal = 10, reward = { egg = "uncommon" } },
