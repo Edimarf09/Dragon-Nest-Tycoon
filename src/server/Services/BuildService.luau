@@ -14,7 +14,7 @@ local SLOT_CLASS = { -- atributo Kind da placa → classe
 }
 
 local M = {}
-local PlotService, EconomyService, QuestService, BreedService
+local PlotService, EconomyService, QuestService, BreedService, Analytics
 local slotsOf = {} -- [plot] = { [nome] = Slot }
 local busy = {} -- [Player] = true enquanto processa (sem clique duplo)
 
@@ -69,8 +69,8 @@ function actions.build(player, slot, id)
 	local def = Buildings.list[id]
 	if not isUnlocked(player, slot) then return false, "slot locked" end
 	if PlayerData.Get(player, "buildings." .. slot.name) then return false, "slot taken" end
-	if PlayerData.Get(player, "gold") < def.cost then return false, "not enough gold" end
-	PlayerData.Increment(player, "gold", -def.cost)
+	if not EconomyService.Spend(player, def.cost, "build_" .. id) then return false, "not enough gold" end
+	Analytics.Mark(player, "firstBuild")
 	PlayerData.Set(player, "buildings." .. slot.name, { id = id, level = 1 })
 	-- XP cheio só na 1ª vez de cada tipo (demolir e reconstruir não vira fábrica de XP)
 	local first = not PlayerData.Get(player, "builtOnce." .. id)
@@ -119,8 +119,7 @@ function actions.unlock(player, slot)
 	if isUnlocked(player, slot) then return false, "already unlocked" end
 	local cost = Buildings.kinds[slot.kind].costs[bought(player, slot.plot, slot.kind) + 1]
 	if not cost then return false, "no more slots" end
-	if PlayerData.Get(player, "gold") < cost then return false, "not enough gold" end
-	PlayerData.Increment(player, "gold", -cost)
+	if not EconomyService.Spend(player, cost, "unlock_" .. slot.kind) then return false, "not enough gold" end
 	PlayerData.Set(player, "unlocked." .. slot.name, true)
 	slot:setUnlocked(true)
 	return true
@@ -171,6 +170,7 @@ function M.Init(all)
 	EconomyService = all.EconomyService
 	QuestService = all.QuestService
 	BreedService = all.BreedService
+	Analytics = all.Analytics
 
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 	remotes.Name = "Remotes"

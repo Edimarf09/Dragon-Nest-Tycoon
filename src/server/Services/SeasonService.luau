@@ -39,7 +39,7 @@ end
 -- entrega uma recompensa (passe e quests do jogo usam a mesma)
 function M.GrantReward(player: Player, r)
 	if r.gold then
-		EconomyService.AddGold(player, r.gold)
+		EconomyService.AddGold(player, r.gold, "Season")
 	elseif r.egg then
 		HatchService.AddEgg(player, r.egg, "season")
 	elseif r.item then

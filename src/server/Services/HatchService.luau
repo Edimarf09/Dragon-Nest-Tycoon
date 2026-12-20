@@ -19,7 +19,7 @@ local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 local Premium = require(ReplicatedStorage.Shared.Data.Premium)
 
 local M = {}
-local BuildService, InventoryService, PlotService, PremiumService, QuestService
+local BuildService, InventoryService, PlotService, PremiumService, QuestService, Analytics
 local notify -- RemoteEvent Notify(texto): aviso no topo da tela (HudController)
 
 -- espécies que cada raridade de ovo pode virar (Eggs.hatchable)
@@ -253,6 +253,7 @@ local function step(player: Player)
 				elseif egg.parentStars then M.RollBredTraits(egg.parentStars, egg.parentShiny)
 				else M.RollTraits(false, egg.boosted)
 			InventoryService.AddDragon(player, species, traits)
+			Analytics.Mark(player, "hatch")
 			QuestService.Track(player, "hatches", 1)
 			if player.Parent then
 				notify:FireClient(player, "Hatched: " .. Species[species].name .. " " .. string.rep("★", Eggs.stars(traits)) .. (if traits.shiny then " ✨ SHINY!" else ""))
@@ -279,6 +280,7 @@ function M.Init(all)
 	PlotService = all.PlotService
 	PremiumService = all.PremiumService
 	QuestService = all.QuestService
+	Analytics = all.Analytics
 
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 	remotes.Name = "Remotes"

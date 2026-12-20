@@ -11,14 +11,9 @@ local Eggs = require(Shared.Eggs)
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 
 local M = {}
-local HatchService
+local HatchService, EconomyService
 local busy = {}
 
-local function pay(player, cost): boolean
-	if PlayerData.Get(player, "gold") < cost then return false end
-	PlayerData.Increment(player, "gold", -cost)
-	return true
-end
 
 local actions = {}
 
@@ -29,7 +24,7 @@ end
 function actions.egg(player, tier)
 	local price = Shop.eggs[tier]
 	if not price then return false, "invalid" end
-	if not pay(player, price) then return false, "not enough gold" end
+	if not EconomyService.Spend(player, price, "egg_" .. tier) then return false, "not enough gold" end
 	HatchService.AddEgg(player, tier, "shop")
 	return true, Eggs.tiers[tier].name
 end
@@ -39,13 +34,14 @@ function actions.upgrade(player, id)
 	if not def or def.robux then return false, "invalid" end
 	local level = PlayerData.Get(player, "upgrades." .. id) or 0
 	if level >= def.maxLevel then return false, "max level" end
-	if not pay(player, Shop.upgradeCost(def, level)) then return false, "not enough gold" end
+	if not EconomyService.Spend(player, Shop.upgradeCost(def, level), "upgrade_" .. id) then return false, "not enough gold" end
 	PlayerData.Set(player, "upgrades." .. id, level + 1)
 	return true, level + 1
 end
 
 function M.Init(all)
 	HatchService = all.HatchService
+	EconomyService = all.EconomyService
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 	remotes.Name = "Remotes"
 	remotes.Parent = ReplicatedStorage

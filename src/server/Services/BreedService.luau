@@ -15,7 +15,7 @@ local Species = require(Shared.Species)
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 
 local M = {}
-local BuildService, EconomyService, HatchService, PlotService
+local BuildService, EconomyService, HatchService, PlotService, Analytics
 local notify
 
 -- o dragão está cruzando? (BuildService não deixa pôr num ninho)
@@ -114,8 +114,8 @@ function actions.start(player, slot, a, b)
 	if M.IsBusy(player, a) or M.IsBusy(player, b) then return false, "dragon is already in a Soul Bond" end
 	local top = Breeding.topRarity(da.species, db.species)
 	local cost = Breeding.cost[top]
-	if PlayerData.Get(player, "gold") < cost then return false, "not enough gold" end
-	PlayerData.Increment(player, "gold", -cost)
+	if not EconomyService.Spend(player, cost, "soulBond_" .. top) then return false, "not enough gold" end
+	Analytics.Mark(player, "soulBond")
 	-- tira dos ninhos (o client já avisou) e lembra de onde saíram
 	local from = {}
 	for _, uid in { a, b } do
@@ -158,6 +158,7 @@ function M.Init(all)
 	EconomyService = all.EconomyService
 	HatchService = all.HatchService
 	PlotService = all.PlotService
+	Analytics = all.Analytics
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 	remotes.Name = "Remotes"
 	remotes.Parent = ReplicatedStorage

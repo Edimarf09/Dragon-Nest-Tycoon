@@ -12,7 +12,7 @@ local Premium = require(game:GetService("ReplicatedStorage").Shared.Data.Premium
 local STARTERS = { "fire", "water", "air", "earth" }
 
 local M = {}
-local BuildService, EconomyService, HatchService
+local BuildService, EconomyService, HatchService, Analytics
 
 -- extra = { quality = "great", shiny = true } (do ovo); sem extra = normal
 function M.AddDragon(player: Player, species: string, extra): string
@@ -22,6 +22,7 @@ function M.AddDragon(player: Player, species: string, extra): string
 		quality = extra and extra.quality or "normal", shiny = extra and extra.shiny or nil,
 	})
 	PlayerData.Set(player, "album." .. species, true)
+	Analytics.Mark(player, "rarity_" .. Species[species].rarity)
 	return uid
 end
 
@@ -50,6 +51,7 @@ function M.Init(all)
 	BuildService = all.BuildService
 	EconomyService = all.EconomyService
 	HatchService = all.HatchService
+	Analytics = all.Analytics
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 	remotes.Name = "Remotes"
 	remotes.Parent = ReplicatedStorage

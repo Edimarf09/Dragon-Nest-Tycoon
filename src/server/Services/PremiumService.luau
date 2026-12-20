@@ -63,7 +63,7 @@ local function grant(player: Player, key: string): boolean
 	if def.seasonPass then
 		return SeasonService.GrantPremium(player, key) -- temporada acabou/errada = não entrega
 	elseif def.goldMinutes then
-		EconomyService.AddGold(player, EconomyService.PackGold(player, def.goldMinutes))
+		EconomyService.AddGold(player, EconomyService.PackGold(player, def.goldMinutes), "IAP")
 	elseif def.egg then
 		HatchService.AddEgg(player, def.egg, "robux")
 	elseif def.items then -- pacote de itens: cada um vai pro inventário
@@ -147,6 +147,7 @@ function M.Init(all)
 		end
 		if not grant(player, key) then return Enum.ProductPurchaseDecision.NotProcessedYet end
 		PlayerData.Set(player, "purchases." .. info.PurchaseId, true)
+		PlayerData.Increment(player, "stats.robuxSpent", info.CurrencySpent or 0)
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 end

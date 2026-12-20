@@ -14,7 +14,7 @@ local Elements = require(Shared.Elements)
 local Economy = require(Shared.Economy)
 
 local M = {}
-local BattleService, HatchService, EconomyService
+local BattleService, HatchService, EconomyService, Analytics
 local Mobs = require(Shared.Mobs)
 local pair = {} -- elementos do boss atual/próximo
 local skipWait = false -- Test: pula a contagem
@@ -85,6 +85,7 @@ local function spawnBoss()
 			for _, d in boss.contribution do total += d end
 			for player, d in boss.contribution do
 				if player.Parent and total > 0 then
+					Analytics.Mark(player, "boss")
 					EconomyService.Earn(player, "gold", Mobs.worldBoss.gold * d / total, true)
 					EconomyService.Earn(player, "xp", Mobs.worldBoss.xp * d / total, true)
 				end
@@ -134,6 +135,7 @@ function M.Init(all)
 	BattleService = all.BattleService
 	HatchService = all.HatchService
 	EconomyService = all.EconomyService
+	Analytics = all.Analytics
 end
 
 function M.Start()

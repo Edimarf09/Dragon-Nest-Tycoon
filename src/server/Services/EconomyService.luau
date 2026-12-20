@@ -15,7 +15,7 @@ local WINDOW = 300 -- segundos da média do ganho/min
 local OFFLINE_BASE = 3600 -- ganho offline: 1 h de base (+ upgrade offlineTime + maior passe offline)
 
 local M = {}
-local PremiumService, DataService, QuestService
+local PremiumService, DataService, QuestService, Analytics
 local KIND = {
 	gold = { upgrade = "goldPerKill", pass = "goldX2", map = "GoldBuff", attr = "GoldPerMin", boostAttr = "GoldBoost" },
 	xp = { upgrade = "xpPerKill", pass = "xpX2", map = "XpBuff", attr = "XpPerMin", boostAttr = "XpBoost" },
@@ -23,15 +23,28 @@ local KIND = {
 local carry = {} -- [Player] = { gold = 0.25, xp = 0 }
 local history = {} -- [Player] = { gold = { {t, total, base}, ... }, xp = {...}, joined = t }
 
-function M.AddGold(player: Player, amount: number)
+-- kind = de onde veio (telemetria): Gameplay (padrão), Boss, Offline, IAP, Season
+function M.AddGold(player: Player, amount: number, kind: string?)
 	if not PlayerData.IsLoaded(player) then return end
 	PlayerData.Increment(player, "gold", amount)
 	PlayerData.Increment(player, "stats.goldEarned", amount)
+	Analytics.Economy(player, "Gold", "Source", amount, PlayerData.Get(player, "gold"), kind or "Gameplay")
 end
 
-function M.AddXp(player: Player, amount: number)
+function M.AddXp(player: Player, amount: number, kind: string?)
 	if not PlayerData.IsLoaded(player) then return end
+	local before = PlayerData.Get(player, "xp")
 	PlayerData.Increment(player, "xp", amount)
+	Analytics.Economy(player, "XP", "Source", amount, before + amount, kind or "Gameplay")
+	Analytics.XpChanged(player, before, before + amount)
+end
+
+-- gasta ouro (loja, construção, Soul Bond...). false = não tem. what = o que comprou (telemetria)
+function M.Spend(player: Player, amount: number, what: string): boolean
+	if not PlayerData.IsLoaded(player) or PlayerData.Get(player, "gold") < amount then return false end
+	PlayerData.Increment(player, "gold", -amount)
+	Analytics.Economy(player, "Gold", "Sink", amount, PlayerData.Get(player, "gold"), "Shop", what)
+	return true
 end
 
 -- bônus de um upgrade do player: nível × perLevel (Shared.Data.Upgrades). 0 se não comprou.
@@ -60,10 +73,10 @@ function M.Earn(player: Player, kind: string, amount: number, spike: boolean?): 
 	c[kind] = exact - whole
 	if whole > 0 then
 		if kind == "gold" then
-			M.AddGold(player, whole)
+			M.AddGold(player, whole, if spike then "Boss" else nil)
 			QuestService.Track(player, "goldEarned", whole)
 		else
-			M.AddXp(player, whole)
+			M.AddXp(player, whole, if spike then "Boss" else nil)
 		end
 	end
 	local h = history[player]
@@ -124,7 +137,7 @@ function M.PayOffline(player: Player, last: number)
 	local cap = M.OfflineCap(player)
 	local gold = math.floor(rate * math.min(away, cap) / 60)
 	if gold <= 0 then return end
-	M.AddGold(player, gold)
+	M.AddGold(player, gold, "Offline")
 	local notify = game:GetService("ReplicatedStorage").Remotes:FindFirstChild("Notify")
 	local function hours(s) return string.format("%dh%02d", s // 3600, s % 3600 // 60) end
 	if notify then
@@ -136,6 +149,7 @@ function M.Init(all)
 	PremiumService = all.PremiumService
 	DataService = all.DataService
 	QuestService = all.QuestService
+	Analytics = all.Analytics
 end
 
 function M.Start()
@@ -160,6 +174,7 @@ function M.Start()
 			local tick5 = ticks % 5 == 0
 			for player in history do
 				if not PlayerData.IsLoaded(player) then continue end
+				PlayerData.Increment(player, "stats.playSeconds", 1) -- tempo de jogo (marcos da telemetria)
 				for kind, k in KIND do
 					local left = PlayerData.Get(player, "boosts." .. kind) or 0
 					if left > 0 then PlayerData.Set(player, "boosts." .. kind, left - 1) end -- só online
