@@ -84,9 +84,14 @@ function M.Start()
 	local hud = player:WaitForChild("PlayerGui"):WaitForChild("HUD", math.huge)
 	if not Config.premiumShop then return end -- o botão nem aparece (HudController)
 	remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Premium")
+	task.spawn(function() -- país que proíbe sorte paga: outras telas escondem a compra (o servidor recusa de qualquer jeito)
+		local s = remote:InvokeServer("get")
+		M.restricted = typeof(s) ~= "table" or s.restricted
+	end)
 	panel = hud.PremiumPanel
 	local window = Window.new(panel)
 	local confirm = player.PlayerGui:WaitForChild("ConfirmGui").ConfirmPanel -- tela própria, por cima de tudo
+	confirm.Active = true -- segura o clique (não vaza pra lista atrás, ex.: menu do cruzamento)
 	local confirmWindow = Window.new(confirm)
 	local tab, state, cards = "Passes", nil, {}
 
@@ -95,6 +100,7 @@ function M.Start()
 	local function ask(key, def)
 		pending = key
 		confirm.Title.Text = def.name
+		confirm.Image.Visible = true
 		confirm.Image.Image = def.image or ""
 		confirm.Desc.Text = def.desc or ""
 		confirm.Odds.Text = if def.egg then controllers.ShopController.OddsText(def.egg) .. "\n" .. controllers.ShopController.TraitsText()
@@ -104,8 +110,19 @@ function M.Start()
 		confirm.Buy.Text = "BUY  " .. M.PriceText(key)
 		confirmWindow:open()
 	end
+	-- pergunta genérica (ex.: tirar dragão do ninho pra cruzar): mesma janela, sem imagem nem preço
+	function M.Ask(title: string, text: string, yes: string, onYes: () -> ())
+		pending = onYes
+		confirm.Title.Text = title
+		confirm.Image.Visible = false
+		confirm.Desc.Text = text
+		confirm.Odds.Visible = false
+		confirm.Buy.Text = yes
+		confirmWindow:open()
+	end
 	confirm.Buy.Activated:Connect(function()
 		confirmWindow:close()
+		if type(pending) == "function" then pending() return end
 		local ok, err = M.Buy(pending)
 		if not ok then panel.Title.Text = err or "Error" task.delay(1.5, function() panel.Title.Text = "PREMIUM" end) end
 	end)

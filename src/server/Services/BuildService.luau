@@ -14,7 +14,7 @@ local SLOT_CLASS = { -- atributo Kind da placa → classe
 }
 
 local M = {}
-local PlotService, EconomyService, QuestService
+local PlotService, EconomyService, QuestService, BreedService
 local slotsOf = {} -- [plot] = { [nome] = Slot }
 local busy = {} -- [Player] = true enquanto processa (sem clique duplo)
 
@@ -84,6 +84,7 @@ end
 function actions.demolish(player, slot)
 	local b = PlayerData.Get(player, "buildings." .. slot.name)
 	if not b then return false, "nothing to demolish" end
+	if PlayerData.Get(player, "breeding." .. slot.name) then return false, "Soul Bond in progress" end
 	PlayerData.Remove(player, "buildings." .. slot.name)
 	PlayerData.Increment(player, "gold", math.floor(Buildings.list[b.id].cost * Buildings.demolishRefund))
 	slot:place(nil)
@@ -98,6 +99,7 @@ function actions.assign(player, slot, uid)
 		local dragon = PlayerData.Get(player, "dragons." .. uid)
 		if not dragon then return false, "no such dragon" end
 		if not slot:acceptsDragon(dragon.species) then return false, "wrong element" end
+		if BreedService.IsBusy(player, uid) then return false, "dragon is in a Soul Bond" end
 		for _, other in slotsOf[slot.plot] do
 			if other ~= slot and other.dragon == uid then
 				PlayerData.Set(player, "buildings." .. other.name .. ".dragon", nil)
@@ -122,6 +124,20 @@ function actions.unlock(player, slot)
 	PlayerData.Set(player, "unlocked." .. slot.name, true)
 	slot:setUnlocked(true)
 	return true
+end
+
+-- pra outros serviços (BreedService): pôr/tirar dragão sem passar pelo remote
+function M.Assign(player: Player, slot, uid: string?)
+	return actions.assign(player, slot, uid)
+end
+
+-- placa (do plot do player) onde esse dragão está trabalhando, ou nil
+function M.WhereIs(player: Player, uid: string)
+	local plot = PlotService.GetPlot(player)
+	for _, slot in plot and slotsOf[plot] or {} do
+		if slot.dragon == uid then return slot end
+	end
+	return nil
 end
 
 -- placa do plot do player (pra outros serviços, ex.: HatchService)
@@ -154,6 +170,7 @@ function M.Init(all)
 	PlotService = all.PlotService
 	EconomyService = all.EconomyService
 	QuestService = all.QuestService
+	BreedService = all.BreedService
 
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 	remotes.Name = "Remotes"

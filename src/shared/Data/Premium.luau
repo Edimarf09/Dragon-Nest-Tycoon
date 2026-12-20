@@ -49,6 +49,10 @@ local Premium = {
 		rushEpic = { name = "Hatch now (Epic)", robux = 129, id = 0, order = 25.1, item = true },
 		rushLegendary = { name = "Hatch now (Legendary)", robux = 199, id = 0, order = 25.2, item = true },
 		rushMythic = { name = "Hatch now (Mythic)", robux = 299, id = 0, order = 25.3, item = true },
+		-- cruzamento: terminar agora (qualquer raridade) | Lucky Breed = chances especiais ×2 num cruzamento (sorte paga)
+		breedNow = { name = "Bond now", robux = 49, id = 0, order = 25.5, item = true },
+		luckyBreed = { name = "Lucky Bond", robux = 99, id = 0, order = 25.6, item = true, randomItem = true },
+		breedLuckyBundle = { name = "Bond now + Lucky", robux = 129, id = 0, order = 25.7, items = { "breedNow", "luckyBreed" }, randomItem = true },
 		-- Premium do Passe da temporada (sem order = não aparece na loja; compra pela tela do Passe).
 		-- Temporada nova = produto novo (Season.productKey); o antigo sai de venda no Creator Hub.
 		seasonPass1 = { name = "Premium Pass · Season 1", robux = 449, id = 0, seasonPass = true },
@@ -73,6 +77,9 @@ end
 -- ids dos developer products criados no Creator Hub (Monetization → Developer Products, todos Unlisted).
 -- Item novo fica com id = 0 (compra simulada no Studio) até entrar aqui.
 local IDS = {
+	breedNow = 3748815182,
+	luckyBreed = 3748825168,
+	breedLuckyBundle = 3748825677,
 	altarBundle123 = 3748320929,
 	altarBundleAll = 3748321493,
 	altarPlus1 = 3748316709,
@@ -173,6 +180,9 @@ local ICONS = {
 	xpX2 = "rbxassetid://93992393445861",
 }
 local DESC = { -- [chave] = descrição (janela de confirmação)
+	breedNow = "Goes to your inventory. Use it on a Soul Bond Nest to finish the Soul Bond instantly.",
+	luckyBreed = "Goes to your inventory. Use it on a Soul Bond Nest while the egg is being made: doubles the chance of a special dragon (Light/Dark, Legendary, Mythic). The odds are shown on the nest.",
+	breedLuckyBundle = "Gives 1 Lucky Bond + 1 Bond now. Use Lucky first, then Bond now: special chance x2 and the egg is ready instantly.",
 	hatchPlus1 = "Hatch 1 more egg at the same time in every incubator. Forever.",
 	hatchPlus2 = "Hatch 2 more eggs at the same time in every incubator. Forever.",
 	hatchBundle = "Both incubator passes together: hatch 3 more eggs at the same time. Cheaper than buying them apart!",

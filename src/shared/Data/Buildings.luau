@@ -16,7 +16,7 @@ local M = {
 
 	list = {
 		incubator = { name = "Incubator", slot = "breeding", cost = 100, xp = 50, order = 100, station = "incubator" },
-		breedingNest = { name = "Breeding Nest", slot = "breeding", cost = 400, xp = 150, order = 101 },
+		breedingNest = { name = "Soul Bond Nest", slot = "breeding", cost = 400, xp = 150, order = 101, station = "breeder" }, -- BreedService
 	},
 }
 

@@ -16,6 +16,7 @@ local player = Players.LocalPlayer
 local M = {}
 local gui, panel, list, template
 local current -- nome da placa com o menu aberto
+local picks = {} -- cruzamento: uids escolhidos (até 2)
 local currentPart -- a placa em si
 local Inventory -- InventoryController
 local Premium_ -- PremiumController
@@ -51,7 +52,92 @@ local function dragonItem(text: string, right: string, order: number, onClick)
 end
 
 local open
+
+-- texto de tempo "m:ss"
+local function clock(s: number): string
+	s = math.max(math.floor(s), 0)
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+-- Breeding Nest: escolhe 2 dragões → vê chances/custo → cruza.
+-- Cruzando: tempo + chances (o sorteio é no fim) + usar/comprar Lucky Breed, Breed now e o pacote.
+local function breedMenu(slot: BasePart)
+	local function call(action, ...)
+		local ok, err = ReplicatedStorage.Remotes.Breed:InvokeServer(action, slot.Name, ...)
+		if not ok then flash(err or "Error") else table.clear(picks) task.defer(open, slot) end
+	end
+	local function useOrBuy(key, label, order, action)
+		local have = Inventory.items[key] or 0
+		if have > 0 then
+			dragonItem("↳ Use " .. label, "x" .. have, order, function() call(action) end)
+		elseif Config.premiumShop and not (Premium.products[key].randomItem and Premium_.restricted ~= false) then
+			dragonItem("↳ " .. label, Premium_.PriceText(key), order, function()
+				local ok, err = Premium_.Buy(key)
+				if not ok then flash(err or "Error") end
+			end)
+		end
+	end
+	local ends = slot:GetAttribute("BreedEnds")
+	if ends then
+		local a, b = Inventory.dragons[slot:GetAttribute("BreedA")], Inventory.dragons[slot:GetAttribute("BreedB")]
+		local lucky = slot:GetAttribute("BreedLucky")
+		dragonItem((a and Inventory.Label(a) or "?") .. " + " .. (b and Inventory.Label(b) or "?"), "Bonding " .. clock(ends - workspace:GetServerTimeNow()), 1)
+		local ok, odds = ReplicatedStorage.Remotes.Breed:InvokeServer("odds", slot.Name)
+		for i, e in ok and odds or {} do
+			dragonItem("   " .. Species[e[1]].name, string.format("%.1f%%", e[2] * 100), 1 + i)
+		end
+		if lucky then
+			dragonItem("🍀 Lucky Bond active (x2 special)", "", 40)
+		else
+			useOrBuy("luckyBreed", "Lucky Bond (x2 special)", 40, "lucky")
+		end
+		useOrBuy("breedNow", "Bond now", 41, "rush")
+		if not lucky and (Inventory.items.luckyBreed or 0) == 0 and (Inventory.items.breedNow or 0) == 0 then
+			useOrBuy("breedLuckyBundle", "Bond now + Lucky", 42) -- só compra (vira os 2 itens acima)
+		end
+		return
+	end
+	if #picks == 2 then -- chances que o servidor vai usar
+		local ok, odds, cost, time = ReplicatedStorage.Remotes.Breed:InvokeServer("odds", slot.Name, picks[1], picks[2])
+		if not ok then table.clear(picks) return breedMenu(slot) end
+		dragonItem(Inventory.Label(Inventory.dragons[picks[1]]) .. " + " .. Inventory.Label(Inventory.dragons[picks[2]]), "Change", 1, function()
+			table.clear(picks) open(slot)
+		end)
+		for i, e in odds do
+			dragonItem("   " .. Species[e[1]].name, string.format("%.1f%%", e[2] * 100), 1 + i)
+		end
+		dragonItem("Start Soul Bond", cost .. " gold · " .. clock(time), 51, function()
+			call("start", picks[1], picks[2])
+		end)
+		return
+	end
+	-- lista de dragões: o que está num ninho avisa antes de sair de lá
+	local count = 0
+	for uid, dragon in Inventory.dragons do
+		if uid == picks[1] then continue end
+		count += 1
+		local busy = false -- já cruzando em algum Breeding Nest
+		for _, s in slot.Parent:GetChildren() do
+			if s:GetAttribute("BreedA") == uid or s:GetAttribute("BreedB") == uid then busy = true end
+		end
+		local nest = not busy and Inventory.WhereIs(uid)
+		local nestName = nest and Buildings.list[nest:GetAttribute("Building")].name
+		local function pick()
+			table.insert(picks, uid)
+			open(slot)
+		end
+		dragonItem(Inventory.Label(dragon), if busy then "Bonding" elseif nestName then "Working in " .. nestName else "Pick",
+			count, if busy then nil elseif nestName then function()
+				Premium_.Ask("Move this dragon?", Inventory.Label(dragon) .. " is working in the " .. nestName
+					.. ". If it joins a Soul Bond, the " .. nestName .. " will stop until it comes back. It comes back by itself when the egg is ready. Continue?", "YES", pick)
+			end else pick)
+	end
+	if count == 0 then dragonItem("Not enough dragons", "", 0) end
+	panel.Title.Text = if picks[1] then "Pick the 2nd dragon" else "Pick 2 dragons"
+end
+
 open = function(slot: BasePart)
+	if current ~= slot.Name then table.clear(picks) end
 	current, currentPart = slot.Name, slot
 	local built = slot:GetAttribute("Building")
 	local kind = slot:GetAttribute("Kind")
@@ -123,6 +209,7 @@ open = function(slot: BasePart)
 	end
 	panel.Demolish.Visible = built ~= nil
 	panel.Title.Text = if built then Buildings.list[built].name else "Build"
+	if built == "breedingNest" then breedMenu(slot) end
 	gui.Enabled = true
 end
 

@@ -1,6 +1,19 @@
--- DT: cruzamento. Pais A + B → A 35% / B 35% / híbrido 25% / rara 5%.
+-- DT: cruzamento. Pais A + B → A 35% / B 35% / híbrido 25% / rara 5% (sem híbrido: A 47,5% / B 47,5%).
 -- Mesma espécie → ela mesma 95% / rara 5%. As chances aparecem na tela de cruzamento.
+-- Escadinha: pai Epic dá chance de Legendary; pai Legendary dá chance de Mythic (2 pais do degrau = chance maior).
+-- Sorte (upgrade de ouro breedLuck / item Lucky Breed) multiplica as chances especiais (rara + escadinha).
+-- O resultado é um OVO com a espécie já sorteada; qualidade e shiny saem ao chocar (Breeding.quality).
+-- Números PROVISÓRIOS.
 local Breeding = {}
+
+local TIERS = { "common", "uncommon", "rare", "epic", "legendary", "mythic" }
+
+-- custo (ouro) e tempo (s) pela raridade do pai mais raro
+Breeding.cost = { common = 200, uncommon = 500, rare = 1500, epic = 4000, legendary = 10000, mythic = 20000 }
+Breeding.time = { common = 120, uncommon = 300, rare = 600, epic = 1200, legendary = 2400, mythic = 3600 }
+-- escadinha: [raridade do filho] = { com 1 pai do degrau de baixo, com 2 }
+Breeding.ladder = { legendary = { 0.03, 0.08 }, mythic = { 0.01, 0.03 } }
+Breeding.luckyBreed = 2 -- item de Robux: chances especiais ×2 num cruzamento
 
 Breeding.odds = { parentA = 0.35, parentB = 0.35, hybrid = 0.25, rare = 0.05 }
 Breeding.samePairOdds = { same = 0.95, rare = 0.05 }
@@ -39,6 +52,69 @@ end
 
 function Breeding.key(a: string, b: string): string
 	return if a < b then a .. "+" .. b else b .. "+" .. a
+end
+
+local function species() return require(script.Parent.Species) end -- lazy: Species não depende daqui
+local function rank(id) return table.find(TIERS, species()[id].rarity) end
+
+-- raridade do pai mais raro (define custo e tempo)
+function Breeding.topRarity(a: string, b: string): string
+	return TIERS[math.max(rank(a), rank(b))]
+end
+
+-- chances do filhote: { {species, chance 0..1}, ... } do mais provável pro menos. luck = multiplicador (1 = normal).
+-- O servidor sorteia com ESTA lista e o client mostra ela: o que aparece na tela é o que vale.
+function Breeding.childOdds(a: string, b: string, luck: number): { { any } }
+	local sp = species()
+	local out = {}
+	local function add(id, c) out[id] = (out[id] or 0) + c end
+
+	-- escadinha: degrau acima do pai mais raro (só a partir de Epic)
+	local top = math.max(rank(a), rank(b))
+	local target = TIERS[top + 1]
+	local special = 0
+	if Breeding.ladder[target] then
+		local n = (if rank(a) == top then 1 else 0) + (if rank(b) == top then 1 else 0)
+		special = math.min(0.5, Breeding.ladder[target][n] * luck)
+		-- qual nasce: os do degrau que têm elemento dos pais (peso = quantos elementos batem); nenhum → qualquer um
+		local pool, total, count = {}, 0, 0
+		for id, s in sp do
+			if s.rarity ~= target then continue end
+			local w = 0
+			for _, e in s.elements do
+				if table.find(sp[a].elements, e) or table.find(sp[b].elements, e) then w += 1 end
+			end
+			pool[id] = w
+			total += w
+			count += 1
+		end
+		for id, w in pool do add(id, special * (if total > 0 then w / total else 1 / count)) end
+	end
+
+	-- resto: regra normal (rara = Light/Dark, com sorte)
+	local rare = math.min(0.5, (if a == b then Breeding.samePairOdds.rare else Breeding.odds.rare) * luck)
+	local hybrid = Breeding.hybrids[Breeding.key(a, b)]
+	local base = {}
+	if a == b then
+		base[a] = 1 - rare
+	elseif hybrid then
+		local h = Breeding.odds.hybrid / (1 - Breeding.odds.rare) * (1 - rare)
+		base[hybrid] = h
+		base[a] = (1 - rare - h) / 2
+		base[b] = (1 - rare - h) / 2
+	else
+		base[a] = (1 - rare) / 2
+		base[b] = (1 - rare) / 2
+	end
+	for _, id in Breeding.rarePool do base[id] = (base[id] or 0) + rare / #Breeding.rarePool end
+	for id, c in base do add(id, c * (1 - special)) end
+
+	local list = {}
+	for id, c in out do
+		if c > 0 then table.insert(list, { id, c }) end
+	end
+	table.sort(list, function(x, y) return x[2] > y[2] or (x[2] == y[2] and x[1] < y[1]) end)
+	return list
 end
 
 return Breeding

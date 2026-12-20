@@ -83,7 +83,19 @@ function M.RollTraits(parentShiny: boolean, boosted: boolean?)
 	return { quality = quality, shiny = math.random() < chance or nil }
 end
 
+-- ovo de cruzamento: qualidade pela tabela das estrelas dos pais (Breeding.quality), shiny com chance de pai shiny
+function M.RollBredTraits(stars: { number }, parentShiny: boolean?)
+	local odds = require(Shared.Breeding).qualityOdds(stars[1], stars[2])
+	local r, quality = math.random() * 100, "normal"
+	for i, q in Eggs.quality do
+		r -= odds[i]
+		if r <= 0 then quality = q.id break end
+	end
+	return { quality = quality, shiny = M.RollTraits(parentShiny == true).shiny }
+end
+
 -- extra (ovo de elemento): { species, quality? (fixa, sem sorteio) ou boosted = true }
+-- extra (ovo de cruzamento): { species, parentStars = { a, b }, parentShiny? }
 function M.AddEgg(player: Player, tier: string, source: string, extra: { [string]: any }?): string
 	local uid = HttpService:GenerateGUID(false)
 	local egg = { tier = tier, source = source, progress = 0 }
@@ -237,7 +249,9 @@ local function step(player: Player)
 			if not best then break end
 			local egg = PlayerData.Get(player, "eggs." .. inc.queue[best])
 			local species = egg.species or M.RollSpecies(egg.tier)
-			local traits = if egg.quality then { quality = egg.quality } else M.RollTraits(false, egg.boosted)
+			local traits = if egg.quality then { quality = egg.quality }
+				elseif egg.parentStars then M.RollBredTraits(egg.parentStars, egg.parentShiny)
+				else M.RollTraits(false, egg.boosted)
 			InventoryService.AddDragon(player, species, traits)
 			QuestService.Track(player, "hatches", 1)
 			if player.Parent then

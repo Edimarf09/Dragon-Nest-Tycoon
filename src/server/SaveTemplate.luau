@@ -17,7 +17,7 @@ return {
 
 	-- ilha
 	incubators = {}, -- [placa] = { queue = { uid, ... }, startedAt = os.time() } (HatchService)
-	breeding = nil, -- { parentA = uid, parentB = uid, readyAt = timestamp } ou nil
+	breeding = {}, -- [placa] = { a, b = uid dos pais, fromA, fromB = ninho de onde saíram, startedAt, duration, luck } (BreedService)
 	buildings = {}, -- [nome da placa] = { id = "fireNest", level = 1 }  (ex.: Altar1, Breeding2)
 	unlocked = {}, -- [nome da placa] = true: placas COMPRADAS (as grátis do começo não entram)
 	builtOnce = {}, -- [buildingId] = true: já construiu esse tipo (as próximas dão só 10% do XP)
