@@ -133,6 +133,9 @@ end
 -- ícone de cada item (card da loja/inventário): assets/game/<chave>.png (fundo transparente; o original de
 -- fundo branco, pro Creator Hub, fica em Concepts/images/icones).
 local ICONS = {
+	breedNow = "rbxassetid://113581438298404",
+	luckyBreed = "rbxassetid://88492549726250",
+	breedLuckyBundle = "rbxassetid://115567987727524",
 	altarBundle123 = "rbxassetid://109217581073499",
 	altarBundleAll = "rbxassetid://71357701311309",
 	altarPlus1 = "rbxassetid://84591482962961",
