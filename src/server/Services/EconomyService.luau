@@ -10,6 +10,7 @@ local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 local Clock = require(script.Parent.Parent.Clock)
 local Upgrades = require(game:GetService("ReplicatedStorage").Shared.Data.Upgrades)
 local Premium = require(game:GetService("ReplicatedStorage").Shared.Data.Premium)
+local Economy = require(game:GetService("ReplicatedStorage").Shared.Data.Economy)
 
 local WINDOW = 300 -- segundos da média do ganho/min
 
@@ -141,14 +142,14 @@ function M.OfflineCap(player: Player): number
 	return OFFLINE_BASE + M.UpgradeBonus(player, "offlineTime") + PremiumService.Max(player, "offlineCap")
 end
 
--- voltou: ganha a renda base salva pelo tempo fora (até o limite). Direto no ouro (já tem os bônus permanentes).
+-- voltou: ganha offlineShare (30%) da renda base salva pelo tempo fora (até o limite). Direto no ouro (já tem os bônus permanentes).
 function M.PayOffline(player: Player, last: number)
 	local rate = PlayerData.Get(player, "offlineRate")
 	if last <= 0 or rate <= 0 then return end
 	local away = os.time() - last
 	if away < 60 then return end
 	local cap = M.OfflineCap(player)
-	local gold = math.floor(rate * math.min(away, cap) / 60)
+	local gold = math.floor(rate * Economy.offlineShare * math.min(away, cap) / 60)
 	if gold <= 0 then return end
 	M.AddGold(player, gold, "Offline")
 	local notify = game:GetService("ReplicatedStorage").Remotes:FindFirstChild("Notify")

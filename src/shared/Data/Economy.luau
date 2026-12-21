@@ -21,6 +21,8 @@ return {
 	attackSameTargetCooldown = 600, -- s até poder atacar a MESMA pessoa
 	newbieProtection = 1200, -- s no servidor sem poder ser atacado (cai se o novato atacar alguém)
 
+	offlineShare = 0.3, -- ganho offline = 30% da renda de quem está jogando
+
 	-- bosses
 	worldBossMinutes = 15, -- ouro: até N min da renda de cada um; cheio pra quem fez a parte justa do dano (1/participantes)
 	worldBossInterval = 1200, -- s (20 min) desde a morte do boss anterior

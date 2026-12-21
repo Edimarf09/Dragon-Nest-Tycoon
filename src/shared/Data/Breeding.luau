@@ -2,6 +2,8 @@
 -- Mesma espécie → ela mesma 95% / rara 5%. As chances aparecem na tela de cruzamento.
 -- Escadinha: pai Epic dá chance de Legendary; pai Legendary dá chance de Mythic (2 pais do degrau = chance maior).
 -- Sorte (upgrade de ouro breedLuck / item Lucky Breed) multiplica as chances especiais (rara + escadinha).
+-- Copiar Legendary/Mythic: no máximo Breeding.copyCap por espécie (senão 1 Mythic virava 6); o que sobra vai pro outro
+-- pai (se não for Legendary/Mythic) ou vira Light/Dark.
 -- O resultado é um OVO com a espécie já sorteada; qualidade e shiny saem ao chocar (Breeding.quality).
 -- Números PROVISÓRIOS.
 local Breeding = {}
@@ -18,6 +20,7 @@ Breeding.luckyBreed = 2 -- item de Robux: chances especiais ×2 num cruzamento
 Breeding.odds = { parentA = 0.35, parentB = 0.35, hybrid = 0.25, rare = 0.05 }
 Breeding.samePairOdds = { same = 0.95, rare = 0.05 }
 Breeding.rarePool = { "light", "dark" }
+Breeding.copyCap = { legendary = 0.10, mythic = 0.10 }
 
 -- par de básicos (ordem alfabética, unidos por "+") → híbrido
 Breeding.hybrids = {
@@ -105,6 +108,24 @@ function Breeding.childOdds(a: string, b: string, luck: number): { { any } }
 	else
 		base[a] = (1 - rare) / 2
 		base[b] = (1 - rare) / 2
+	end
+	-- teto de cópia: tira dos pais Legendary/Mythic e devolve pra quem sobrou
+	local spill, rest = 0, 0
+	for id, c in base do
+		local cap = Breeding.copyCap[sp[id].rarity]
+		if cap then
+			spill += math.max(0, c - cap)
+			base[id] = math.min(c, cap)
+		else
+			rest += c
+		end
+	end
+	if rest > 0 then
+		for id, c in base do
+			if not Breeding.copyCap[sp[id].rarity] then base[id] = c + spill * c / rest end
+		end
+	else
+		rare += spill
 	end
 	for _, id in Breeding.rarePool do base[id] = (base[id] or 0) + rare / #Breeding.rarePool end
 	for id, c in base do add(id, c * (1 - special)) end
