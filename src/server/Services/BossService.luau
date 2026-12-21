@@ -14,7 +14,7 @@ local Elements = require(Shared.Elements)
 local Economy = require(Shared.Economy)
 
 local M = {}
-local BattleService, HatchService, EconomyService, Analytics
+local BattleService, HatchService, EconomyService, QuestService, Analytics
 local Mobs = require(Shared.Mobs)
 local pair = {} -- elementos do boss atual/próximo
 local skipWait = false -- Test: pula a contagem
@@ -80,14 +80,21 @@ local function spawnBoss()
 	boss = BattleService.spawnMob("worldBoss", nil, base.Position + Vector3.yAxis * (base.Size.X / 2 + 8), {
 		onDeath = function()
 			HatchService.BossDrops(boss.contribution)
-			-- ouro e XP divididos pela % de dano de cada um (o último golpe não leva nada a mais)
-			local total = 0
-			for _, d in boss.contribution do total += d end
+			-- ouro = minutos da própria renda (Economy.worldBossMinutes), XP dividido pela % de dano de cada um (o último golpe não leva nada a mais)
+			local total, fighters = 0, 0
+			for _, d in boss.contribution do
+				total += d
+				fighters += 1
+			end
 			for player, d in boss.contribution do
 				if player.Parent and total > 0 then
 					Analytics.Mark(player, "boss")
-					local goldBonus, xpBonus = BattleService.DropBonus(player)
-					EconomyService.Earn(player, "gold", Mobs.worldBoss.gold * goldBonus * d / total, true)
+					local _, xpBonus = BattleService.DropBonus(player)
+					-- a renda já tem upgrades e passe: aqui só entra o boost temporário (total / base)
+					local mult, base = EconomyService.Multiplier(player, "gold")
+					local gold = math.floor(boss.rates[player] * Economy.worldBossMinutes * math.min(1, d / total * fighters) * mult / base)
+					EconomyService.AddGold(player, gold, "Boss")
+					QuestService.Track(player, "goldEarned", gold)
 					EconomyService.Earn(player, "xp", Mobs.worldBoss.xp * xpBonus * d / total, true)
 				end
 			end
@@ -96,11 +103,13 @@ local function spawnBoss()
 	boss.gold, boss.xp = 0, 0 -- recompensa sai no onDeath, não pro último golpe
 	-- contribuição de dano de cada jogador (drop por participação)
 	boss.contribution = {}
+	boss.rates = {} -- [Player] = renda no 1º golpe (durante a luta ele não farma e a renda cai)
 	local takeDamage = boss.takeDamage
 	function boss:takeDamage(amount, element, attacker)
 		local before = self.hp
 		local died = takeDamage(self, amount, element, attacker)
 		local owner = attacker and attacker.owner
+		if owner and not self.rates[owner] then self.rates[owner] = EconomyService.RewardRate(owner) end
 		if owner then self.contribution[owner] = (self.contribution[owner] or 0) + before - math.max(self.hp, 0) end
 		return died
 	end
@@ -136,6 +145,7 @@ function M.Init(all)
 	BattleService = all.BattleService
 	HatchService = all.HatchService
 	EconomyService = all.EconomyService
+	QuestService = all.QuestService
 	Analytics = all.Analytics
 end
 

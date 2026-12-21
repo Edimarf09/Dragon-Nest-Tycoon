@@ -13,6 +13,7 @@ function Mob.new(kind: string, tier: number?, plot, elements: { string }?)
 	local self = setmetatable(Entity.new(stats, elements or { "neutral" }), Mob)
 	self.kind = kind
 	self.tier = tier
+	self.regen = stats.regen
 	self.plot = plot -- nil = mob do mundo
 	return self
 end

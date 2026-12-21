@@ -34,7 +34,7 @@ end
 -- card de uma recompensa (imagem do item, ou cor do ovo/skin)
 local function rewardCard(parent, r, id, order, price, priceColor)
 	local info = { id = id, name = Season.rewardName(r), order = order, price = price, priceColor = priceColor }
-	if r.gold then info.image = COIN
+	if r.goldMinutes then info.image = COIN
 	elseif r.item then info.image = Premium.products[r.item].image
 	elseif r.egg then info.image = Eggs.tiers[r.egg].image
 	elseif r.skin then info.color = SKIN_COLOR end
@@ -157,7 +157,7 @@ function M.Start()
 	local function drawQuests()
 		if not quests or not questsPanel.Visible then return end
 		clear(questsPanel.List)
-		questsPanel.Info.Text = "Quests give gold and eggs"
+		questsPanel.Info.Text = "Quests give gold and eggs. Gold · 5 min = what you earn in 5 minutes"
 		sections(questsPanel.List, { { "DAILY", quests.game, "daily" }, { "WEEKLY", quests.game, "weekly" },
 			{ "SEASON", quests.game, "season" } })
 	end

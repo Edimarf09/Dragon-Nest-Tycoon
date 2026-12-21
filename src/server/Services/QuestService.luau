@@ -61,8 +61,7 @@ local function complete(player, system, def)
 		SeasonService.AddXp(player, def.xp)
 		notify:FireClient(player, `Quest done: {text(def)} (+{def.xp} Pass XP)`)
 	else
-		SeasonService.GrantReward(player, def.reward)
-		notify:FireClient(player, `Quest done: {text(def)} (+{Season.rewardName(def.reward)})`)
+		notify:FireClient(player, `Quest done: {text(def)} (+{SeasonService.GrantReward(player, def.reward)})`)
 	end
 end
 
@@ -92,8 +91,7 @@ function M.Track(player: Player, stat: string, n: number)
 				for _, q in saved.list do all = all and q.claimed == true end
 				if all then
 					saved.bonus = true
-					SeasonService.GrantReward(player, bonus)
-					notify:FireClient(player, `All {period} quests done! (+{Season.rewardName(bonus)})`)
+					notify:FireClient(player, `All {period} quests done! (+{SeasonService.GrantReward(player, bonus)})`)
 				end
 			end
 		end

@@ -22,6 +22,7 @@ return {
 	newbieProtection = 1200, -- s no servidor sem poder ser atacado (cai se o novato atacar alguém)
 
 	-- bosses
+	worldBossMinutes = 15, -- ouro: até N min da renda de cada um; cheio pra quem fez a parte justa do dano (1/participantes)
 	worldBossInterval = 1200, -- s (20 min) desde a morte do boss anterior
 	ringMobs = 12, -- bichos no anel (os 2 elementos do próximo boss)
 	ringRespawn = { 20, 40 }, -- s pra um bicho do anel voltar

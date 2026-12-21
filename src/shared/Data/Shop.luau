@@ -2,7 +2,7 @@
 local Shop = {}
 
 -- ovo por ouro: incomum e raro bem mais caros (continuam saindo de mini boss/anel/boss)
-Shop.eggs = { common = 2000, uncommon = 10000, rare = 50000 }
+Shop.eggs = { common = 3000, uncommon = 50000, rare = 5000000 }
 Shop.eggOrder = { "common", "uncommon", "rare" }
 
 -- preço do próximo nível de um upgrade (sobe a cada compra)

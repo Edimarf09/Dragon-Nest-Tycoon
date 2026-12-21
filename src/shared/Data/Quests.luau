@@ -29,22 +29,22 @@ Quests.pass = {
 	} },
 }
 
--- reward = recompensa igual à do Passe (Season.rewardName): { gold } | { egg } | { item }
+-- reward = recompensa igual à do Passe (Season.rewardName): { goldMinutes } | { egg } | { item }
 Quests.game = {
 	daily = { pick = 3, pool = {
-		{ id = "gd_kills", text = "Defeat %d monsters", stat = "kills", goal = 100, reward = { gold = 1000 } },
-		{ id = "gd_gold", text = "Earn %d gold", stat = "goldEarned", goal = 3000, reward = { gold = 800 } },
+		{ id = "gd_kills", text = "Defeat %d monsters", stat = "kills", goal = 100, reward = { goldMinutes = 5 } },
+		{ id = "gd_gold", text = "Earn %d gold", stat = "goldEarned", goal = 3000, reward = { goldMinutes = 5 } },
 		{ id = "gd_hatch", text = "Hatch %d egg", stat = "hatches", goal = 1, reward = { egg = "common" } },
-		{ id = "gd_play", text = "Play %d minutes", stat = "playMinutes", goal = 15, reward = { gold = 600 } },
+		{ id = "gd_play", text = "Play %d minutes", stat = "playMinutes", goal = 15, reward = { goldMinutes = 5 } },
 		{ id = "gd_boss", text = "Fight %d World Boss", stat = "bossKills", goal = 1, reward = { egg = "uncommon" } },
-		{ id = "gd_build", text = "Build %d building", stat = "builds", goal = 1, reward = { gold = 500 } },
+		{ id = "gd_build", text = "Build %d building", stat = "builds", goal = 1, reward = { goldMinutes = 5 } },
 		{ id = "gd_boss2", text = "Fight %d World Bosses", stat = "bossKills", goal = 2, reward = { egg = "rare" } },
 	} },
 	weekly = { pick = 3, bonus = { item = "luckyBreed" }, pool = { -- bônus = Lucky Bond (Epic ficou raro de novo)
-		{ id = "gw_kills", text = "Defeat %d monsters", stat = "kills", goal = 1200, reward = { gold = 8000 } },
+		{ id = "gw_kills", text = "Defeat %d monsters", stat = "kills", goal = 1200, reward = { goldMinutes = 30 } },
 		{ id = "gw_boss", text = "Fight %d World Bosses", stat = "bossKills", goal = 3, reward = { egg = "rare" } },
 		{ id = "gw_hatch", text = "Hatch %d eggs", stat = "hatches", goal = 10, reward = { egg = "uncommon" } },
-		{ id = "gw_gold", text = "Earn %d gold", stat = "goldEarned", goal = 50000, reward = { gold = 10000 } },
+		{ id = "gw_gold", text = "Earn %d gold", stat = "goldEarned", goal = 50000, reward = { goldMinutes = 30 } },
 		{ id = "gw_play", text = "Play %d minutes", stat = "playMinutes", goal = 150, reward = { egg = "rare" } },
 	} },
 	-- "temporada" do jogo: 1× por Season.id (vale com ou sem passe)

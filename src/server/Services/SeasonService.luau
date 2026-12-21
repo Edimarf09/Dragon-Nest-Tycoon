@@ -7,6 +7,7 @@
 -- Remote Season(action, ...): "get" → estado | "equip"(skinId) | "unequip"(kind). Evento SeasonChanged(estado).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Season = require(ReplicatedStorage.Shared.Data.Season)
+local Format = require(ReplicatedStorage.Shared.Format)
 local Premium = require(ReplicatedStorage.Shared.Data.Premium)
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 
@@ -36,10 +37,12 @@ function M.Active(): boolean
 	return Season.active(os.time())
 end
 
--- entrega uma recompensa (passe e quests do jogo usam a mesma)
-function M.GrantReward(player: Player, r)
-	if r.gold then
-		EconomyService.AddGold(player, r.gold, "Season")
+-- entrega uma recompensa (passe e quests do jogo usam a mesma). Retorna o texto do que entregou (ouro = valor final)
+function M.GrantReward(player: Player, r): string
+	if r.goldMinutes then
+		local gold = math.floor(EconomyService.RewardRate(player) * r.goldMinutes)
+		EconomyService.AddGold(player, gold, "Season")
+		return Format(gold) .. " gold"
 	elseif r.egg then
 		HatchService.AddEgg(player, r.egg, "season")
 	elseif r.item then
@@ -47,6 +50,7 @@ function M.GrantReward(player: Player, r)
 	elseif r.skin then
 		PlayerData.Set(player, "cosmetics.owned." .. r.skin, true)
 	end
+	return Season.rewardName(r)
 end
 
 -- entrega o que falta até o nível atual (grátis sempre; premium se comprou)
@@ -56,14 +60,13 @@ local function catchUp(player)
 	local got = {}
 	for t = s.tier + 1, tier do
 		local r = Season.tiers[t].free
-		if r then M.GrantReward(player, r) table.insert(got, Season.rewardName(r)) end
+		if r then table.insert(got, M.GrantReward(player, r)) end
 	end
 	s.tier = tier
 	if M.IsPremium(player) then
 		for t = s.premiumTier + 1, tier do
 			local r = Season.tiers[t].premium
-			M.GrantReward(player, r)
-			table.insert(got, Season.rewardName(r))
+			table.insert(got, M.GrantReward(player, r))
 		end
 		s.premiumTier = tier
 	end

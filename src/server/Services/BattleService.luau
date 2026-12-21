@@ -27,6 +27,7 @@ local TICK = 0.1
 local TROOP_SPEED = 40 -- studs/s
 local TROOP_RANGE = 7 -- distância de ataque
 local TROOP_COOLDOWN = 1 -- s entre golpes
+local DETECT_RANGE = 100 -- esfera em volta da tropa onde o foco procura (cobre a sacada, 88×44); sem alvo nela, dobra
 local MOB_RANGE = 10
 local MOB_COOLDOWN = 1.5
 local PACK_RANGE = 40 -- bando da ilha: alcance dos bichos que entram na briga
@@ -315,16 +316,20 @@ local function score(focus: string, troop, candidate, dist: number): number
 end
 
 -- escolhe o alvo segundo a regra do dono (só quando não tem alvo; em combate não troca)
+-- o foco só compara quem está na mesma esfera: a menor esfera com alguém dentro (100, 200, 400... studs) ganha
 local function chooseTarget(troop)
 	local owner = troop.owner
 	local rules = rulesOf(owner)
 	local victim = rules.target -- nil fora de ataque
-	local best, bestScore = nil, math.huge
+	local best, bestScore, bestSphere = nil, math.huge, math.huge
 	local function consider(candidate, region)
 		if not region or not rules.regions[region] then return end
 		local dist = (candidate.position - troop.position).Magnitude
 		local sc = score(rules.focus, troop, candidate, dist)
-		if sc < bestScore then best, bestScore = candidate, sc end
+		local sphere = math.max(0, math.ceil(math.log(dist / DETECT_RANGE, 2)))
+		if sphere < bestSphere or sphere == bestSphere and sc < bestScore then
+			best, bestScore, bestSphere = candidate, sc, sphere
+		end
 	end
 	for _, mob in mobs do
 		local mobOwner = mob.plot and mob.plot.owner
@@ -397,6 +402,10 @@ local function step(dt: number)
 
 	-- bichos revidam: sacada/ilha só em quem provocou (provoke); mini boss, anel e boss na tropa mais perto
 	for _, mob in mobs do
+		if mob.regen and mob.hp < mob.maxHp then
+			mob.hp = math.min(mob.maxHp, mob.hp + mob.maxHp * mob.regen * dt)
+			hurtMobs[mob] = true -- a barra de vida no client sobe
+		end
 		mob.cooldown -= dt
 		if mob.cooldown > 0 then continue end
 		local best, bestDist = nil, MOB_RANGE
@@ -563,23 +572,8 @@ function M.Start()
 	end)
 	troopRemote.OnServerInvoke = handleTroops
 
-	PlotService.OnClaimed(function(_player, plot)
-		plotMobs[plot] = {}
-		fill(plot)
-	end)
-	PlotService.OnReleased(function(_player, plot)
-		for mob in plotMobs[plot] or {} do M.removeMob(mob) end
-		plotMobs[plot] = nil
-		for _, troop in troops do
-			if troop.plot == plot then
-				troops[troop.id] = nil
-				event:FireAllClients("despawn", troop.id)
-			end
-		end
-		local altar = altars[plot]
-		altars[plot] = nil
-		for _, thread in altar and altar.queue or {} do task.spawn(thread, false) end -- ninhos param de esperar
-	end)
+	PlotService.OnClaimed(function(_player, plot) M.OpenPlot(plot) end)
+	PlotService.OnReleased(function(_player, plot) M.ClosePlot(plot) end)
 
 	task.spawn(function()
 		local last = os.clock()
@@ -590,6 +584,27 @@ function M.Start()
 			last = now
 		end
 	end)
+end
+
+-- plot ganhou dono: bichos da sacada (o Test também usa, pros jogadores falsos)
+function M.OpenPlot(plot)
+	plotMobs[plot] = {}
+	fill(plot)
+end
+
+-- plot ficou sem dono: tira bichos, tropas e a fila do altar
+function M.ClosePlot(plot)
+	for mob in plotMobs[plot] or {} do M.removeMob(mob) end
+	plotMobs[plot] = nil
+	for _, troop in troops do
+		if troop.plot == plot then
+			troops[troop.id] = nil
+			event:FireAllClients("despawn", troop.id)
+		end
+	end
+	local altar = altars[plot]
+	altars[plot] = nil
+	for _, thread in altar and altar.queue or {} do task.spawn(thread, false) end -- ninhos param de esperar
 end
 
 return M

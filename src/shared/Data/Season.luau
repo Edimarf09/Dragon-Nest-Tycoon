@@ -2,7 +2,7 @@
 -- (productKey novo em Shared.Data.Premium). Premium valida pelo produto DA temporada (save seasonPremium[productKey]).
 -- XP do passe vem SÓ das quests do passe (Shared.Data.Quests). Recompensa entra sozinha ao subir de nível;
 -- comprou premium no meio → recebe na hora as premium dos níveis já passados. Acabou: progresso zera.
--- Recompensa: { gold = n } | { egg = tier } | { item = chave de Premium.products, count = n } | { skin = id }
+-- Recompensa: { goldMinutes = n } | { egg = tier } | { item = chave de Premium.products, count = n } | { skin = id }
 local Season = {
 	id = 1,
 	name = "Season 1: Ember Skies",
@@ -21,35 +21,35 @@ Season.skins = {
 }
 
 -- 30 níveis: [n] = { free = recompensa?, premium = recompensa }
-local G = function(n) return { gold = n } end
+local G = function(min) return { goldMinutes = min } end -- N minutos da renda do jogador
 Season.tiers = {
-	{ free = G(500), premium = { item = "goldBoost30m" } },
-	{ free = nil, premium = G(1500) },
+	{ free = G(5), premium = { item = "goldBoost30m" } },
+	{ free = nil, premium = G(10) },
 	{ free = { egg = "common" }, premium = { item = "rushCommon", count = 2 } },
-	{ free = G(800), premium = { item = "xpBoost30m" } },
+	{ free = G(5), premium = { item = "xpBoost30m" } },
 	{ free = { item = "goldBoost30m" }, premium = { egg = "uncommon" } },
-	{ free = nil, premium = G(3000) },
-	{ free = G(1200), premium = { item = "rushUncommon" } },
+	{ free = nil, premium = G(15) },
+	{ free = G(10), premium = { item = "rushUncommon" } },
 	{ free = { egg = "common" }, premium = { item = "goldXpBoost30m" } },
-	{ free = nil, premium = G(4000) },
+	{ free = nil, premium = G(20) },
 	{ free = { egg = "uncommon" }, premium = { skin = "emberNests" } },
-	{ free = G(2000), premium = { item = "goldBoost1h" } },
+	{ free = G(10), premium = { item = "goldBoost1h" } },
 	{ free = nil, premium = { egg = "uncommon" } },
-	{ free = { item = "xpBoost30m" }, premium = G(6000) },
-	{ free = G(2500), premium = { item = "rushRare" } },
+	{ free = { item = "xpBoost30m" }, premium = G(25) },
+	{ free = G(15), premium = { item = "rushRare" } },
 	{ free = { egg = "uncommon" }, premium = { skin = "emberAura" } },
 	{ free = nil, premium = { item = "goldXpBoost1h" } },
-	{ free = G(3500), premium = G(8000) },
+	{ free = G(15), premium = G(30) },
 	{ free = { item = "rushCommon" }, premium = { egg = "rare" } },
 	{ free = nil, premium = { item = "goldBoost2h" } },
 	{ free = { egg = "uncommon" }, premium = { item = "elementEgg" } },
-	{ free = G(5000), premium = G(12000) },
+	{ free = G(20), premium = G(45) },
 	{ free = nil, premium = { item = "xpBoost1h" } },
 	{ free = { item = "goldBoost1h" }, premium = { egg = "rare" } },
-	{ free = G(6000), premium = { item = "rushRare", count = 2 } },
+	{ free = G(20), premium = { item = "rushRare", count = 2 } },
 	{ free = { egg = "rare" }, premium = { item = "goldXpBoost2h" } },
-	{ free = nil, premium = G(20000) },
-	{ free = G(8000), premium = { item = "elementEgg" } },
+	{ free = nil, premium = G(60) },
+	{ free = G(30), premium = { item = "elementEgg" } },
 	{ free = { item = "xpBoost1h" }, premium = { egg = "epic" } },
 	{ free = nil, premium = { egg = "legendary" } },
 	{ free = { skin = "emberNests" }, premium = { skin = "volcanicIsland" } },
@@ -73,11 +73,11 @@ function Season.tierOf(xp: number): number
 	return math.min(#Season.tiers, xp // Season.tierXp)
 end
 
--- texto curto da recompensa: "1,500 gold", "Uncommon Egg", "Gold x2 · 30 min ×2", "Ember Aura"
+-- texto curto da recompensa: "Gold · 5 min", "Uncommon Egg", "Gold x2 · 30 min ×2", "Ember Aura"
 function Season.rewardName(r): string
 	local Premium = require(script.Parent.Premium)
 	local Eggs = require(script.Parent.Eggs)
-	if r.gold then return r.gold .. " gold" end
+	if r.goldMinutes then return `Gold · {r.goldMinutes} min` end -- mesmo nome dos pacotes da loja
 	if r.egg then return Eggs.tiers[r.egg].name end
 	if r.item then return Premium.products[r.item].name .. (if (r.count or 1) > 1 then " ×" .. r.count else "") end
 	if r.skin then return Season.skins[r.skin].name end

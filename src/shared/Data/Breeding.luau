@@ -9,7 +9,7 @@ local Breeding = {}
 local TIERS = { "common", "uncommon", "rare", "epic", "legendary", "mythic" }
 
 -- custo (ouro) e tempo (s) pela raridade do pai mais raro
-Breeding.cost = { common = 200, uncommon = 500, rare = 1500, epic = 4000, legendary = 10000, mythic = 20000 }
+Breeding.cost = { common = 1000, uncommon = 10000, rare = 200000, epic = 10000000, legendary = 30000000, mythic = 50000000 }
 Breeding.time = { common = 120, uncommon = 300, rare = 600, epic = 1200, legendary = 2400, mythic = 3600 }
 -- escadinha: [raridade do filho] = { com 1 pai do degrau de baixo, com 2 }
 Breeding.ladder = { legendary = { 0.03, 0.08 }, mythic = { 0.01, 0.03 } }

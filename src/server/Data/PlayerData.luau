@@ -36,6 +36,7 @@ local function resolve(player: Player, path: string)
 end
 
 local function fire(player, path, value)
+	if typeof(player) ~= "Instance" then return end -- jogador falso do Test: não tem client pra avisar
 	for _, fn in listeners do
 		task.spawn(fn, player, path, value)
 	end

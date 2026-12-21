@@ -17,6 +17,87 @@ local services
 
 local commands = {}
 
+-- ===== jogadores falsos (testar servidor cheio sem abrir 8 clients) =====
+-- Um bot é uma tabela com o que a luta usa de um Player, num plot livre, com perfil próprio só na memória (nunca salva).
+local Economy = require(game:GetService("ReplicatedStorage").Shared.Data.Economy)
+local Eggs = require(game:GetService("ReplicatedStorage").Shared.Data.Eggs)
+local SaveTemplate = require(script.Parent.Parent.SaveTemplate)
+local bots = {}
+local ignorePasses = false
+
+local function clone(t)
+	local out = {}
+	for k, v in t do out[k] = if type(v) == "table" then clone(v) else v end
+	return out
+end
+
+local function configure(player, spec) -- foco/regiões/upgrades (jogador de verdade e bots)
+	services.BattleService.HandleTroops(player, "config", spec.focus or "nearest", spec.regions or { balcony = true })
+	local upgrades = table.clone(spec.upgrades or {})
+	upgrades.plotMobTier = (spec.tier or 1) - 1 -- tier da sacada = upgrade "Plot mob tier"
+	PlayerData.Set(player, "plotTier", 0) -- usa o maior liberado
+	PlayerData.Set(player, "upgrades", upgrades)
+end
+
+local function addBot(index: number, spec)
+	local plot = services.PlotService.GetPlots()[index]
+	if not plot or not plot:isFree() then return end
+	local attributes = { Xp = 0 }
+	local bot = { Name = "Bot" .. index, UserId = -index, PartyId = "", Parent = workspace }
+	function bot:GetAttribute(k) return attributes[k] end
+	function bot:SetAttribute(k, v) attributes[k] = v end
+	PlayerData._bind(bot, clone(SaveTemplate))
+	configure(bot, spec)
+	bot.plot = plot
+	plot.owner = bot
+	table.insert(bots, bot)
+	services.BattleService.OpenPlot(plot)
+	for i, n in spec.nests or {} do -- cada ninho solta 1 tropa por ciclo, com a mesma vaga/fila do altar
+		task.spawn(function()
+			task.wait(i * 0.5)
+			while bot.Parent do
+				task.wait(8 * (1 - services.EconomyService.UpgradeBonus(bot, "nestSpeed")))
+				if not bot.Parent or not services.BattleService.reserve(plot) then return end
+				services.BattleService.spawnTroop(plot, n[1], Eggs.power({ quality = n[2] or "normal" }))
+			end
+		end)
+	end
+end
+
+local function clearBots()
+	for _, bot in bots do
+		bot.Parent = nil
+		services.BattleService.ClosePlot(bot.plot)
+		bot.plot.owner = nil
+		PlayerData._unbind(bot)
+	end
+	table.clear(bots)
+end
+
+-- bot não tem client nem telemetria: estes services só recebem Player de verdade
+local function ignoreBots()
+	for service, names in { HatchService = { "RollDrop" }, QuestService = { "Track" }, Analytics = { "Mark", "Economy", "XpChanged" } } do
+		for _, name in names do
+			local real = services[service][name]
+			services[service][name] = function(player, ...)
+				if type(player) == "table" then return end
+				return real(player, ...)
+			end
+		end
+	end
+	-- cenário = jogador grátis: os passes do save de teste não contam (spec.passes = true conta)
+	for name, none in { Bonus = 0, Max = 0, Has = false } do
+		local real = services.PremiumService[name]
+		services.PremiumService[name] = function(...) return if ignorePasses then none else real(...) end
+	end
+	local drops = services.HatchService.BossDrops
+	services.HatchService.BossDrops = function(damageBy)
+		local real = {}
+		for p, d in damageBy do if type(p) ~= "table" then real[p] = d end end
+		return drops(real)
+	end
+end
+
 function commands.egg(player, tier)
 	return services.HatchService.AddEgg(player, tier or "common", "test")
 end
@@ -29,6 +110,7 @@ end
 function commands.killBoss(player)
 	local boss = services.BossService.Current()
 	if not boss then return "sem boss vivo (use bossNow)" end
+	boss.rates[player] = boss.rates[player] or services.EconomyService.RewardRate(player)
 	boss.contribution[player] = (boss.contribution[player] or 0) + boss.hp
 	boss.hp = 0
 	services.BattleService.kill(boss, { owner = player })
@@ -37,10 +119,15 @@ end
 
 -- diagnóstico do balanceamento: monta um cenário e recarrega a ilha. APAGA ninhos/dragões do save de teste!
 -- spec = { nests = { {"fire","normal"}, {"light","great"} }, tier = 1, regions = {balcony=true}, upgrades = {...} }
+-- spec.bots = { spec, ... } (até 7: plots 2 a 8) | spec.pvp = false desliga briga entre jogadores
+-- spec.passes = true mantém os passes de Robux do save (padrão: jogador grátis)
 -- cada ninho vai numa placa de altar (Altar1..6) com um dragão novo daquela espécie/qualidade.
 function commands.scenario(player, spec)
 	local Species = require(game:GetService("ReplicatedStorage").Shared.Data.Species)
+	clearBots()
 	services.PlotService.Release(player)
+	ignorePasses = not spec.passes
+	Economy.newbieProtection = if spec.pvp == false then math.huge else 0
 	local dragons, buildings, unlocked = {}, {}, {}
 	for i, n in spec.nests or {} do
 		local uid = "test" .. i
@@ -53,27 +140,30 @@ function commands.scenario(player, spec)
 	PlayerData.Set(player, "unlocked", unlocked)
 	PlayerData.Set(player, "breeding", {})
 	PlayerData.Set(player, "incubators", {})
-	services.BattleService.HandleTroops(player, "config", spec.focus or "nearest", spec.regions or { balcony = true })
-	local upgrades = table.clone(spec.upgrades or {})
-	upgrades.plotMobTier = (spec.tier or 1) - 1 -- tier da sacada = upgrade "Plot mob tier"
-	PlayerData.Set(player, "plotTier", 0) -- usa o maior liberado
-	PlayerData.Set(player, "upgrades", upgrades)
+	configure(player, spec)
 	PlayerData.Set(player, "boosts", { gold = 0, xp = 0 })
-	return services.PlotService.Claim(player, 1)
+	local ok, err = services.PlotService.Claim(player, 1)
+	for i, s in spec.bots or {} do addBot(i + 1, s) end
+	return ok, err
 end
 
 -- ouro e XP ganhos em N segundos (o que entrou de verdade, com todos os bônus ativos)
 function commands.measure(player, seconds)
 	local x, k = PlayerData.Get(player, "xp"), PlayerData.Get(player, "stats.kills")
 	local economy, gold = services.EconomyService, 0
+	local botGold = {}
+	for i in bots do botGold[i] = 0 end
 	local addGold = economy.AddGold
 	economy.AddGold = function(p, amount, kind) -- só ouro de luta: prêmio de quest/passe estraga a medição
-		if p == player and (kind == nil or kind == "Boss") then gold += amount end
+		if kind == nil or kind == "Boss" then
+			local i = table.find(bots, p)
+			if i then botGold[i] += amount elseif p == player then gold += amount end
+		end
 		return addGold(p, amount, kind)
 	end
 	task.wait(seconds or 60)
 	economy.AddGold = addGold
-	return { gold = gold, xp = PlayerData.Get(player, "xp") - x,
+	return { boss = workspace:GetAttribute("BossAlive"), gold = gold, bots = botGold, xp = PlayerData.Get(player, "xp") - x,
 		kills = PlayerData.Get(player, "stats.kills") - k }
 end
 
@@ -130,6 +220,7 @@ end
 
 function M.Start()
 	if not RunService:IsStudio() then return end -- jogo publicado: nada disso existe
+	ignoreBots()
 	local bindable = Instance.new("BindableFunction")
 	bindable.Name = "Test"
 	bindable.OnInvoke = function(command, ...)

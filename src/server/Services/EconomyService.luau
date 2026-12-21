@@ -118,6 +118,13 @@ function M.PackGold(player: Player, minutes: number): number
 	return math.floor(packRate(player) * minutes)
 end
 
+-- prêmios (quests, passe, Great Boss) valem N minutos da renda do jogador: nunca viram troco nem pulam o começo.
+-- piso baixo (≈ renda do novato sem upgrade), senão quem acabou de entrar ganharia 0
+local REWARD_MIN_RATE = 50
+function M.RewardRate(player: Player): number
+	return math.max(M.BaseRate(player, "gold"), PlayerData.Get(player, "offlineRate") or 0, REWARD_MIN_RATE)
+end
+
 -- usa um item de boost do inventário: soma o tempo (Shared.Data.Premium products.<key>.boost)
 function M.UseBoost(player: Player, key: string): (boolean, string?)
 	local def = Premium.products[key]
