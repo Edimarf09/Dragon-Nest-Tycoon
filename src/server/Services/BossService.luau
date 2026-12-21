@@ -86,8 +86,9 @@ local function spawnBoss()
 			for player, d in boss.contribution do
 				if player.Parent and total > 0 then
 					Analytics.Mark(player, "boss")
-					EconomyService.Earn(player, "gold", Mobs.worldBoss.gold * d / total, true)
-					EconomyService.Earn(player, "xp", Mobs.worldBoss.xp * d / total, true)
+					local goldBonus, xpBonus = BattleService.DropBonus(player)
+					EconomyService.Earn(player, "gold", Mobs.worldBoss.gold * goldBonus * d / total, true)
+					EconomyService.Earn(player, "xp", Mobs.worldBoss.xp * xpBonus * d / total, true)
 				end
 			end
 		end,

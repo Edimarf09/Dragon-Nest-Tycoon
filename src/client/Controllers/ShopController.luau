@@ -3,6 +3,7 @@
 -- (Title, Grid de cards — Classes/Card —, Odds na loja, Close). Clicar no card = comprar (ouro: sem
 -- janela de confirmação). O servidor (ShopService) valida e cobra.
 local Players = game:GetService("Players")
+local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared").Data
 local Shop = require(Shared.Shop)
@@ -72,7 +73,7 @@ function M.Start()
 	local shopWindow = Window.new(shop)
 	for i, tier in Shop.eggOrder do
 		Card.new(shop.Grid, { id = tier, name = Eggs.tiers[tier].name, image = Eggs.tiers[tier].image,
-			price = Shop.eggs[tier] .. " gold", priceColor = GOLD, order = i, onClick = function()
+			price = Format(Shop.eggs[tier]) .. " gold", priceColor = GOLD, order = i, onClick = function()
 				local ok, result = remote:InvokeServer("egg", tier)
 				flash(shop, "SHOP", if ok then "Bought " .. result .. "!" else result)
 			end })
@@ -99,14 +100,19 @@ function M.Start()
 		local levels = if typeof(state) == "table" then state.upgrades else {}
 		local ids = {}
 		for id in Upgrades do table.insert(ids, id) end
-		table.sort(ids, function(a, b) return Upgrades[a].name < Upgrades[b].name end) -- ordem fixa
+		local CAT = { dragons = 1, mobs = 2, economy = 3 } -- Dragões, Bichos, Economia
+		table.sort(ids, function(a, b)
+			local x, y = Upgrades[a], Upgrades[b]
+			if x.cat ~= y.cat then return CAT[x.cat] < CAT[y.cat] end
+			return x.order < y.order
+		end)
 		for order, id in ids do
 			local def = Upgrades[id]
 			local level = levels[id] or 0
 			local max = level >= def.maxLevel
 			local card = Card.new(up.Grid, { id = id, name = def.name .. "  Lv " .. level .. "/" .. def.maxLevel,
 				image = UPGRADE_IMG[id], color = Color3.fromRGB(70, 60, 30), order = order, priceColor = GOLD,
-				price = if max then "" else Shop.upgradeCost(def, level) .. " gold", onClick = function()
+				price = if max then "" else Format(Shop.upgradeCost(def, level)) .. " gold", onClick = function()
 					local bought, result = remote:InvokeServer("upgrade", id)
 					if bought then refresh() else flash(up, "UPGRADES", result) end
 				end })

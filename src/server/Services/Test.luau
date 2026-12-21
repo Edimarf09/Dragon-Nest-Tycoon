@@ -35,6 +35,52 @@ function commands.killBoss(player)
 	return "boss morto"
 end
 
+-- diagnóstico do balanceamento: monta um cenário e recarrega a ilha. APAGA ninhos/dragões do save de teste!
+-- spec = { nests = { {"fire","normal"}, {"light","great"} }, tier = 1, regions = {balcony=true}, upgrades = {...} }
+-- cada ninho vai numa placa de altar (Altar1..6) com um dragão novo daquela espécie/qualidade.
+function commands.scenario(player, spec)
+	local Species = require(game:GetService("ReplicatedStorage").Shared.Data.Species)
+	services.PlotService.Release(player)
+	local dragons, buildings, unlocked = {}, {}, {}
+	for i, n in spec.nests or {} do
+		local uid = "test" .. i
+		dragons[uid] = { species = n[1], quality = n[2] or "normal", obtainedAt = os.time() }
+		buildings["Altar" .. i] = { id = Species[n[1]].elements[1] .. "Nest", level = 1, dragon = uid }
+		unlocked["Altar" .. i] = true
+	end
+	PlayerData.Set(player, "dragons", dragons)
+	PlayerData.Set(player, "buildings", buildings)
+	PlayerData.Set(player, "unlocked", unlocked)
+	PlayerData.Set(player, "breeding", {})
+	PlayerData.Set(player, "incubators", {})
+	services.BattleService.HandleTroops(player, "config", spec.focus or "nearest", spec.regions or { balcony = true })
+	local upgrades = table.clone(spec.upgrades or {})
+	upgrades.plotMobTier = (spec.tier or 1) - 1 -- tier da sacada = upgrade "Plot mob tier"
+	PlayerData.Set(player, "plotTier", 0) -- usa o maior liberado
+	PlayerData.Set(player, "upgrades", upgrades)
+	PlayerData.Set(player, "boosts", { gold = 0, xp = 0 })
+	return services.PlotService.Claim(player, 1)
+end
+
+-- ouro e XP ganhos em N segundos (o que entrou de verdade, com todos os bônus ativos)
+function commands.measure(player, seconds)
+	local x, k = PlayerData.Get(player, "xp"), PlayerData.Get(player, "stats.kills")
+	local economy, gold = services.EconomyService, 0
+	local addGold = economy.AddGold
+	economy.AddGold = function(p, amount, kind) -- só ouro de luta: prêmio de quest/passe estraga a medição
+		if p == player and (kind == nil or kind == "Boss") then gold += amount end
+		return addGold(p, amount, kind)
+	end
+	task.wait(seconds or 60)
+	economy.AddGold = addGold
+	return { gold = gold, xp = PlayerData.Get(player, "xp") - x,
+		kills = PlayerData.Get(player, "stats.kills") - k }
+end
+
+function commands.battle(player) -- estado da luta (tropas e bichos da sacada)
+	return services.BattleService.DebugState(player)
+end
+
 function commands.pack(player, minutes) -- quanto o pacote de ouro de N min daria (sem entregar)
 	return services.EconomyService.PackGold(player, minutes or 30)
 end

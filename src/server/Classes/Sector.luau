@@ -50,7 +50,12 @@ function Sector:spawnIsland(island, rise: boolean?)
 	if not table.find(self.islands, island) then
 		table.insert(self.islands, island)
 	end
-	island:spawnAt(self:randomSpot(), rise)
+	local cf = self:randomSpot()
+	-- tier pela distância: borda = 1, perto do centro = 3 (Shared.Data.Mobs.looseMob)
+	local z = self.zone
+	local r = (Vector3.new(cf.X, 0, cf.Z) - Vector3.new(z.center.X, 0, z.center.Z)).Magnitude
+	island.tier = 1 + math.clamp(math.floor((z.outer - r) / (z.outer - z.inner) * 3), 0, 2)
+	island:spawnAt(cf, rise)
 end
 
 function Sector:remove(island)

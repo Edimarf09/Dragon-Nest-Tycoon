@@ -1,5 +1,5 @@
 -- Ouro e XP. TODO ganho do jogo passa por M.Earn (fórmula única). Compra/reembolso usam AddGold (sem bônus).
--- Fórmula: Y = X × (100% + A + B + C + D)
+-- Fórmula: Y = X × (100% + A) × (100% + B + C + D). A multiplica à parte: o x2 de Robux dobra sempre.
 --   A = upgrade de ouro (goldPerKill / xpPerKill)   B = passe permanente x2 (+100%)
 --   C = buff temporário do mapa (workspace attribute GoldBuff / XpBuff, ex. 0.5 = +50%)
 --   D = boost temporário de Robux: save boosts.gold/xp = segundos restantes (+100%; só corre online)
@@ -47,19 +47,24 @@ function M.Spend(player: Player, amount: number, what: string): boolean
 	return true
 end
 
--- bônus de um upgrade do player: nível × perLevel (Shared.Data.Upgrades). 0 se não comprou.
-function M.UpgradeBonus(player: Player, id: string): number
-	if not PlayerData.IsLoaded(player) then return 0 end
-	return (PlayerData.Get(player, "upgrades." .. id) or 0) * Upgrades[id].perLevel
+function M.UpgradeLevel(player: Player, id: string): number
+	return PlayerData.IsLoaded(player) and PlayerData.Get(player, "upgrades." .. id) or 0
 end
 
--- multiplicadores: base = 100% + A + B (permanentes) | total = base + C + D (temporários)
+-- bônus de um upgrade do player (Shared.Data.Upgrades): soma, ou composto se mult. 0 se não comprou.
+function M.UpgradeBonus(player: Player, id: string): number
+	local def, level = Upgrades[id], M.UpgradeLevel(player, id)
+	return if def.mult then (1 + def.perLevel) ^ level - 1 else level * def.perLevel
+end
+
+-- multiplicadores: base = (1+A) × (1+B) (permanentes) | total = (1+A) × (1+B+C+D) (com os temporários)
 function M.Multiplier(player: Player, kind: string): (number, number)
 	local k = KIND[kind]
-	local base = 1 + M.UpgradeBonus(player, k.upgrade) + (if PremiumService.Has(player, k.pass) then 1 else 0)
+	local upgrade = 1 + M.UpgradeBonus(player, k.upgrade)
+	local pass = 1 + (if PremiumService.Has(player, k.pass) then 1 else 0)
 	local boosted = (PlayerData.Get(player, "boosts." .. kind) or 0) > 0
 	local temp = (workspace:GetAttribute(k.map) or 0) + (if boosted then 1 else 0)
-	return base + temp, base
+	return upgrade * (pass + temp), upgrade * pass
 end
 
 -- ganho do jogo (kill, construção, quest, boss...): aplica a fórmula e entrega. Retorna o que entregou.

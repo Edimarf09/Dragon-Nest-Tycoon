@@ -4,6 +4,7 @@
 -- O servidor (PremiumService) decide: compra simulada no Studio (id 0) ou "prompt" = abre a janela do Roblox.
 -- O "chocar agora" fica no menu da incubadora (BuildController chama M.Buy).
 local MarketplaceService = game:GetService("MarketplaceService")
+local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -103,7 +104,7 @@ function M.Start()
 		confirm.Image.Visible = true
 		confirm.Image.Image = def.image or ""
 		confirm.Desc.Text = (def.desc or "") .. (if def.goldMinutes
-			then "\nYou get: " .. math.floor((player:GetAttribute("GoldPackRate") or 0) * def.goldMinutes) .. " gold" else "")
+			then "\nYou get: " .. Format((player:GetAttribute("GoldPackRate") or 0) * def.goldMinutes) .. " gold" else "")
 		confirm.Odds.Text = if def.egg then controllers.ShopController.OddsText(def.egg) .. "\n" .. controllers.ShopController.TraitsText()
 			elseif def.eggPick == "boosted" then "Species: the element you choose (100%)\n" .. controllers.ShopController.TraitsText(true)
 			else ""

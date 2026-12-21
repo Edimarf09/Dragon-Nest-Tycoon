@@ -29,6 +29,7 @@ return {
 	miniBossRespawn = { 300, 420 }, -- s (5–7 min)
 	mobIslandRespawn = { 60, 120 }, -- s: rocha dos mobs soltos volta depois que todos morrem
 	mobIslandCount = 3, -- mobs por rocha
+	treasureEnabled = false, -- ilha tesouro (e a de evento) entram com a temporada, depois do jogo base
 	treasureInterval = 600, -- s: a cada 10 min nasce uma ilha tesouro num setor aleatório
 	treasureMultiplier = 2, -- bichos da ilha tesouro dão o dobro de XP e ouro
 	treasureMobCount = 4,

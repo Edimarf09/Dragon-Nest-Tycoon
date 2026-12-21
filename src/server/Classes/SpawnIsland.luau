@@ -44,6 +44,7 @@ function SpawnIsland:spawnAt(cf: CFrame, rise: boolean?)
 	local island = self.template:Clone()
 	island.Name = self.name
 	island:SetAttribute("RewardMultiplier", self.rewardMultiplier)
+	island:SetAttribute("Tier", self.tier) -- client pode mostrar o perigo
 	local target = cf * island:GetPivot().Rotation -- mantém o pai em pé
 	island:PivotTo(target)
 	self.model = island
@@ -66,11 +67,13 @@ function SpawnIsland:spawnMobs()
 	local base = self.model.PrimaryPart
 	local top = base.Position + Vector3.yAxis * (base.Size.X / 2 + 2) -- cilindro em pé: altura = Size.X
 	local spread = base.Size.Y * 0.3
+	local pack = if self.mobKind == "looseMob" then {} else nil -- ilhas comuns brigam em bando
 	for _ = 1, self.mobCount do
 		self.alive += 1
 		local pos = top + Vector3.new(math.random(-spread, spread), 0, math.random(-spread, spread))
-		BattleService.spawnMob(self.mobKind, nil, pos, {
+		BattleService.spawnMob(self.mobKind, self.tier, pos, {
 			reward = self.rewardMultiplier,
+			pack = pack,
 			elementSlot = self.elementSlot, -- mini boss: elemento fixo pelo vértice
 			onDeath = function()
 				self.alive -= 1

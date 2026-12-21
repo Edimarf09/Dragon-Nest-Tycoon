@@ -85,6 +85,13 @@ function actions.demolish(player, slot)
 	local b = PlayerData.Get(player, "buildings." .. slot.name)
 	if not b then return false, "nothing to demolish" end
 	if PlayerData.Get(player, "breeding." .. slot.name) then return false, "Soul Bond in progress" end
+	if slot.kind == "altar" then -- o último ninho fica: sem tropa = sem ouro pra construir outro (travaria o jogo)
+		local nests = 0
+		for _, other in slotsOf[slot.plot] do
+			if other.kind == "altar" and PlayerData.Get(player, "buildings." .. other.name) then nests += 1 end
+		end
+		if nests <= 1 then return false, "you need at least one nest" end
+	end
 	PlayerData.Remove(player, "buildings." .. slot.name)
 	PlayerData.Increment(player, "gold", math.floor(Buildings.list[b.id].cost * Buildings.demolishRefund))
 	slot:place(nil)

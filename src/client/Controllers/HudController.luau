@@ -2,6 +2,7 @@
 -- no topo (HUD.BossTimer: lê workspace BossElements/BossAt/BossAlive do BossService), botões à direita.
 -- Visual no editor: StarterGui.HUD. Lê os atributos Gold/Xp do player (o servidor escreve, o client só lê).
 local Players = game:GetService("Players")
+local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -28,7 +29,7 @@ function M.Start()
 	local xpBar = player.PlayerGui:WaitForChild("XpHud", math.huge).XpBar
 
 	local function updateGold()
-		xpBar.GoldBox.Inner.Amount.Text = tostring(player:GetAttribute("Gold") or 0)
+		xpBar.GoldBox.Inner.Amount.Text = Format(player:GetAttribute("Gold") or 0)
 	end
 	local function clock(s) return if s >= 3600 then string.format("%d:%02d:%02d", s // 3600, s % 3600 // 60, s % 60) else string.format("%d:%02d", s // 60, s % 60) end
 	-- à direita do ouro: [barra] +10/min  [barra] x2 1:59:49  [XP] x2 59:49 (GoldBox.Rate, texto + sombra)
@@ -40,7 +41,7 @@ function M.Start()
 	local function updateRate() -- ganho/min medido no servidor (EconomyService) + boosts x2 ativos
 		local g = player:GetAttribute("GoldPerMin") or 0
 		local gb, xb = player:GetAttribute("GoldBoost"), player:GetAttribute("XpBoost")
-		show("PerMin", if g > 0 then "+" .. g .. "/min" else nil)
+		show("PerMin", if g > 0 then "+" .. Format(g) .. "/min" else nil)
 		show("GoldBoost", if gb then "x2 " .. clock(gb) else nil)
 		show("XpBoost", if xb then "x2 " .. clock(xb) else nil)
 	end

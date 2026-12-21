@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage.Shared.Data
 local TroopModes = require(Shared.TroopModes)
 local Economy = require(Shared.Economy)
 local Levels = require(Shared.Levels)
+local Upgrades = require(Shared.Upgrades)
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 
 local TICK = 0.1
@@ -28,6 +29,7 @@ local TROOP_RANGE = 7 -- distância de ataque
 local TROOP_COOLDOWN = 1 -- s entre golpes
 local MOB_RANGE = 10
 local MOB_COOLDOWN = 1.5
+local PACK_RANGE = 40 -- bando da ilha: alcance dos bichos que entram na briga
 local ALTAR_CAP = 5 -- tropas em campo por plot (+ upgrade de ouro altarCap + passes altarPlus)
 local ALTAR_INTERVAL = 1.5 -- s entre uma tropa e a próxima saindo do altar (upgrade futuro diminui)
 local PLOT_MOBS = 4 -- bichos na sacada
@@ -43,6 +45,7 @@ local troops = {} -- [id] = Troop
 local mobs = {} -- [id] = Mob
 local altars = {} -- [plot] = { used = n, queue = { thread } }
 local plotMobs = {} -- [plot] = { [Mob] = true }
+local pending = setmetatable({}, { __mode = "k" }) -- [tabela de plotMobs] = quantos estão esperando pra renascer
 local hurtMobs = {} -- bichos que levaram dano neste tick (manda a vida no fim)
 local configs = {} -- [player] = { focus, regions = { [region] = true } }
 local attacks = {} -- [player] = { target, focus, regions, ends }
@@ -118,6 +121,16 @@ function M.spawnTroop(plot, speciesId: string, power: number?, shiny: boolean?)
 		if plot.owner ~= owner then return end -- plot foi solto enquanto esperava
 	end
 	local troop = Troop.new(speciesId, owner, power)
+	-- upgrades de dragão (Shared.Data.Upgrades, aba "dragons")
+	local function bonus(id) return EconomyService.UpgradeBonus(owner, id) end
+	troop.maxHp *= 1 + bonus("troopHp")
+	troop.hp = troop.maxHp
+	troop.damage *= 1 + bonus("troopDamage")
+	troop.attackCooldown = TROOP_COOLDOWN * (1 - bonus("attackSpeed"))
+	troop.chargeMul = 1 + bonus("specialCharge")
+	troop.chargedMult = Troop.CHARGED_MULT * (1 + bonus("specialPower"))
+	troop.speed = TROOP_SPEED * (1 + bonus("wingSpeed"))
+	troop.deathBonus = 1 + bonus("lastBreath")
 	local aura = Season.skins[SeasonService.Equipped(owner, "dragon") or ""]
 	-- "*" = shiny (o client brilha); "|fire" = efeito da skin de dragão equipada
 	troop.visual = troop.elements[1] .. (if shiny then "*" else "") .. (if aura then "|" .. aura.effect else "")
@@ -145,6 +158,8 @@ function M.spawnMob(kind: string, tier: number?, position: Vector3, opts)
 	mob.cooldown = 0
 	mob.reward = opts and opts.reward or 1
 	mob.onDeath = opts and opts.onDeath
+	mob.pack = opts and opts.pack -- bichos da mesma ilha (provoke)
+	if mob.pack then mob.pack[mob] = true end
 	-- "looseMob:fire" / "strongMob:fire,steel" (o client pinta pela cor do 1º elemento)
 	mob.visual = (if mob.reward > 1 then "treasure" else kind) .. ":" .. table.concat(mob.elements, ",")
 	mob.region = TroopModes.mobRegion[kind]
@@ -169,18 +184,37 @@ local function allies(a: Player?, b: Player?): boolean
 	return a == b or (a.PartyId ~= "" and a.PartyId == b.PartyId)
 end
 
+-- drop dos upgrades de bicho (Mob HP, Mob damage, Mob gold/XP): vale pra QUALQUER bicho que o jogador mata, senão a
+-- sacada passa as ilhas no fim do jogo. Só os da sacada ficam mais fortes (spawnPlotMob). Retorna ×ouro, ×XP
+function M.DropBonus(player: Player): (number, number)
+	local harder = (1 + Upgrades.mobHp.drop) ^ EconomyService.UpgradeLevel(player, "mobHp")
+		* (1 + Upgrades.mobDamage.drop) ^ EconomyService.UpgradeLevel(player, "mobDamage")
+	return harder * (1 + EconomyService.UpgradeBonus(player, "mobGold")), harder * (1 + EconomyService.UpgradeBonus(player, "mobXp"))
+end
+
 -- alguém morreu: quem deu o ÚLTIMO golpe leva ouro/XP e carga do ataque (assistência não conta)
 local function kill(victim, killer)
 	if not (mobs[victim.id] or troops[victim.id]) then return end -- já morreu (ex.: Test matando de novo)
 	if troops[victim.id] then
 		removeTroop(victim)
+		-- Design: "ouro também quando a sua tropa morre" (qualquer morte): o dono ganha o ouro/XP da tropa
+		local owner = victim.owner
+		if owner and owner.Parent then
+			EconomyService.Earn(owner, "gold", victim.gold * (victim.deathBonus or 1)) -- upgrade Last breath
+			EconomyService.Earn(owner, "xp", victim.xp * (victim.deathBonus or 1))
+		end
 	else
 		M.removeMob(victim)
 	end
-	if not killer.owner then return end -- bicho matou tropa: sem recompensa
+	if not killer.owner then return end -- bicho matou: não tem dono pra recompensar
 	killer:onKill()
 	local owner, reward = killer.owner, victim.reward or 1
 	local gold, xp = victim.gold * reward, victim.xp * reward
+	if victim.kind and not victim.plot then -- bicho do mundo: bônus de quem matou (o da sacada já nasce com o do dono)
+		local g, x = M.DropBonus(owner)
+		gold *= g
+		xp *= x
+	end
 	-- bicho da sacada de outro jogador = roubo: o dono da sacada também leva uma parte
 	local plotOwner = victim.plot and victim.plot.owner
 	if plotOwner and plotOwner ~= owner and plotOwner.Parent then
@@ -208,21 +242,51 @@ function M.kill(victim, killer)
 end
 
 -- bichos da sacada: nascem na área MobSpawn e renascem enquanto o plot tiver dono
+-- tier da sacada: o upgrade "Plot mob tier" libera até max; o dono escolhe qualquer um até ele (0 = sempre o max)
+function M.PlotTier(owner: Player): (number, number)
+	local max = 1 + EconomyService.UpgradeBonus(owner, "plotMobTier")
+	local chosen = PlayerData.IsLoaded(owner) and PlayerData.Get(owner, "plotTier") or 0
+	local tier = if chosen >= 1 then math.min(chosen, max) else max
+	owner:SetAttribute("PlotTier", tier) -- espelho pro client (painel)
+	owner:SetAttribute("PlotTierMax", max)
+	return tier, max
+end
+
+local fill
 local function spawnPlotMob(plot)
 	local area = plot.model:FindFirstChild("MobSpawn")
 	if not area or not plot.owner then return end
 	local offset = Vector3.new((math.random() - 0.5) * area.Size.X, area.Size.Y / 2 + 2, (math.random() - 0.5) * area.Size.Z)
-	local tier = 1 + EconomyService.UpgradeBonus(plot.owner, "plotMobTier") -- upgrade: sacada mais forte, mais ouro
+	local tier = M.PlotTier(plot.owner)
+	local owner = plot.owner
+	local function bonus(id) return EconomyService.UpgradeBonus(owner, id) end
 	local mob = M.spawnMob("plotMob", tier, area.CFrame:PointToWorldSpace(offset), {
 		plot = plot,
 		onDeath = function(dead)
-			plotMobs[plot][dead] = nil
-			task.delay(PLOT_MOB_RESPAWN, function()
-				if plotMobs[plot] then spawnPlotMob(plot) end
+			local list = plotMobs[plot]
+			list[dead] = nil
+			pending[list] = (pending[list] or 0) + 1
+			task.delay(PLOT_MOB_RESPAWN - bonus("mobRespawn"), function()
+				pending[list] -= 1
+				if plotMobs[plot] == list then fill(plot) end -- trocou de tier/dono: a lista é outra
 			end)
 		end,
 	})
+	-- upgrades de bicho (aba "mobs"): mais vida/dano = drop maior (Upgrades.mobHp.drop por nível)
+	local goldBonus, xpBonus = M.DropBonus(owner)
+	mob.maxHp *= 1 + bonus("mobHp")
+	mob.hp = mob.maxHp
+	mob.damage *= 1 + bonus("mobDamage")
+	mob.gold *= goldBonus
+	mob.xp *= xpBonus
 	plotMobs[plot][mob] = true
+end
+
+-- completa a sacada até 4 bichos + upgrade "More mobs"
+fill = function(plot)
+	local n = pending[plotMobs[plot]] or 0 -- quem está esperando o respawn já ocupa a vaga
+	for _ in plotMobs[plot] do n += 1 end
+	for _ = n + 1, PLOT_MOBS + EconomyService.UpgradeBonus(plot.owner, "moreMobs") do spawnPlotMob(plot) end
 end
 
 -- ===== loop =====
@@ -284,7 +348,7 @@ end
 
 local function moveTowards(entity, goal: Vector3, dt: number): boolean
 	local delta = goal - entity.position
-	local step = TROOP_SPEED * dt
+	local step = (entity.speed or TROOP_SPEED) * dt
 	if delta.Magnitude <= step then
 		entity.position = goal
 		return true
@@ -293,13 +357,20 @@ local function moveTowards(entity, goal: Vector3, dt: number): boolean
 	return false
 end
 
+-- quem apanha marca o agressor. Sacada: só o bicho atacado revida. Ilha (bando): a ilha inteira vai nele.
+local function provoke(mob, troop)
+	for m in mob.pack or { [mob] = true } do
+		if not (m.aggro and alive(m.aggro)) then m.aggro = troop end
+	end
+end
+
 local function step(dt: number)
 	for _, troop in troops do
 		if troop.waypoint then -- saindo pelo caminho (aqui depois entram os "modos")
 			if moveTowards(troop, troop.waypoint, dt) then troop.waypoint = nil end
 			continue
 		end
-		troop:addCharge(Troop.CHARGE_PER_SEC * dt)
+		troop:addCharge(Troop.CHARGE_PER_SEC * dt * (troop.chargeMul or 1))
 		local target = troop.target
 		if not target or not alive(target) then
 			target = chooseTarget(troop) -- só escolhe de novo quando o alvo morre
@@ -313,7 +384,8 @@ local function step(dt: number)
 		else
 			troop.cooldown -= dt
 			if troop.cooldown <= 0 then
-				troop.cooldown = TROOP_COOLDOWN
+				troop.cooldown = troop.attackCooldown or TROOP_COOLDOWN
+				if mobs[target.id] then provoke(target, troop) end
 				if troop:attack(target) then
 					kill(target, troop)
 				elseif mobs[target.id] then
@@ -323,14 +395,20 @@ local function step(dt: number)
 		end
 	end
 
-	-- bichos revidam na tropa mais perto
+	-- bichos revidam: sacada/ilha só em quem provocou (provoke); mini boss, anel e boss na tropa mais perto
 	for _, mob in mobs do
 		mob.cooldown -= dt
 		if mob.cooldown > 0 then continue end
 		local best, bestDist = nil, MOB_RANGE
-		for _, troop in troops do
-			local d = (troop.position - mob.position).Magnitude
-			if d < bestDist then best, bestDist = troop, d end
+		if mob.kind == "plotMob" or mob.pack then
+			local a = mob.aggro
+			if a and not alive(a) then mob.aggro, a = nil, nil end
+			if a and (a.position - mob.position).Magnitude < (if mob.pack then PACK_RANGE else MOB_RANGE) then best = a end
+		else
+			for _, troop in troops do
+				local d = (troop.position - mob.position).Magnitude
+				if d < bestDist then best, bestDist = troop, d end
+			end
 		end
 		if best then
 			mob.cooldown = MOB_COOLDOWN
@@ -393,6 +471,17 @@ local function handleTroops(player: Player, action, a, b, c)
 		configs[player] = { focus = a, regions = regions }
 		PlayerData.Set(player, "troopConfig", { focus = a, regions = regions })
 		return true
+	elseif action == "tier" then -- Troops("tier", n): n = 1..max liberado, 0 = sempre o maior
+		local _, max = M.PlotTier(player)
+		if typeof(a) ~= "number" or a ~= math.floor(a) or a < 0 or a > max then return false, "Invalid" end
+		PlayerData.Set(player, "plotTier", a)
+		local plot = PlotService.GetPlot(player)
+		if plot and plotMobs[plot] then -- troca os bichos da sacada na hora
+			for mob in plotMobs[plot] do M.removeMob(mob) end
+			plotMobs[plot] = {}
+			fill(plot)
+		end
+		return true, M.PlotTier(player)
 	elseif action == "attack" then
 		local target, regions = a, cleanRules(b, c)
 		if typeof(target) ~= "Instance" or not target:IsA("Player") or target == player or not target.Parent then
@@ -420,6 +509,24 @@ local function handleTroops(player: Player, action, a, b, c)
 	end
 	return false, "Invalid"
 end
+-- Test: estado da luta de um dono (tropas e bichos da sacada dele)
+function M.DebugState(owner: Player): string
+	local lines = {}
+	for _, t in troops do
+		if t.owner == owner then
+			local tg = t.target
+			table.insert(lines, string.format("tropa %d hp %.0f/%.0f dano %.1f alvo %s %s", t.id, t.hp, t.maxHp, t.damage,
+				tg and tostring(tg.id) or "-", if t.waypoint then "(saindo)" else ""))
+		end
+	end
+	local plot = PlotService.GetPlot(owner)
+	for mob in plotMobs[plot] or {} do
+		table.insert(lines, string.format("bicho %d hp %.0f/%.0f dano %.0f aggro %s", mob.id, mob.hp, mob.maxHp, mob.damage,
+			mob.aggro and tostring(mob.aggro.id) or "-"))
+	end
+	return table.concat(lines, "\n")
+end
+M.HandleTroops = handleTroops -- Test (cenários) usa o mesmo caminho do painel TROOPS
 
 function M.Init(all)
 	EconomyService = all.EconomyService
@@ -458,7 +565,7 @@ function M.Start()
 
 	PlotService.OnClaimed(function(_player, plot)
 		plotMobs[plot] = {}
-		for _ = 1, PLOT_MOBS do spawnPlotMob(plot) end
+		fill(plot)
 	end)
 	PlotService.OnReleased(function(_player, plot)
 		for mob in plotMobs[plot] or {} do M.removeMob(mob) end

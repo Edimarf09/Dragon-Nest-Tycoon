@@ -4,6 +4,7 @@
 -- O menu só lista as construções do tipo da placa. Em um ninho construído, lista os dragões do
 -- inventário que servem nele (mesmo elemento) pra colocar/trocar/tirar.
 local Players = game:GetService("Players")
+local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Buildings = require(ReplicatedStorage:WaitForChild("Shared").Data.Buildings)
 local Species = require(ReplicatedStorage.Shared.Data.Species)
@@ -106,7 +107,7 @@ local function breedMenu(slot: BasePart)
 		for i, e in odds do
 			dragonItem("   " .. Species[e[1]].name, string.format("%.1f%%", e[2] * 100), 1 + i)
 		end
-		dragonItem("Start Soul Bond", cost .. " gold · " .. clock(time), 51, function()
+		dragonItem("Start Soul Bond", Format(cost) .. " gold · " .. clock(time), 51, function()
 			call("start", picks[1], picks[2])
 		end)
 		return
@@ -234,7 +235,7 @@ local function refresh(slot: BasePart, slots: Folder)
 	elseif nextCost then
 		prompt.Enabled = true -- qualquer placa bloqueada pode ser liberada
 		prompt.ObjectText = "Locked slot"
-		prompt.ActionText = "Unlock (" .. nextCost .. " gold)"
+		prompt.ActionText = "Unlock (" .. Format(nextCost) .. " gold)"
 	else
 		prompt.Enabled = false
 	end
@@ -281,7 +282,7 @@ function M.Start()
 		item.Name = id
 		item.LayoutOrder = def.order
 		item.ItemName.Text = def.name
-		item.Cost.Text = def.cost .. " gold"
+		item.Cost.Text = Format(def.cost) .. " gold"
 		item.Visible = true
 		item.Activated:Connect(function()
 			if current and request("build", current, id) then close() end

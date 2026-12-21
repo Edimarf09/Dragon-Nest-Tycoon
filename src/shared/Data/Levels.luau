@@ -2,8 +2,9 @@
 local Levels = {}
 
 -- XP pra sair do nível `level` pro próximo
+-- curva: nível 100 ≈ 20 h e nível 1000 ≈ 1.000 h de jogo (medido 2026-12-20, Cofre: Balanceamento 2b)
 function Levels.toNext(level: number): number
-	return math.floor(100 * level ^ 1.5)
+	return math.floor(50 + 7 * level ^ 1.36)
 end
 
 -- nível atual, XP dentro do nível e XP que falta pro próximo

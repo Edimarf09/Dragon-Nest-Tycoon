@@ -20,10 +20,10 @@ end
 
 local ORB_TIME = 1.2
 
--- upgrade "Faster nest": ciclo mais curto
+-- upgrade "Faster nest": −1% do ciclo por nível
 function NestStation:cycleTime(): number
 	local owner = self.plot.owner
-	return self.def.cycle / (1 + (if owner then EconomyService.UpgradeBonus(owner, "nestSpeed") else 0))
+	return self.def.cycle * (1 - (if owner then EconomyService.UpgradeBonus(owner, "nestSpeed") else 0))
 end
 
 function NestStation:onCycle()

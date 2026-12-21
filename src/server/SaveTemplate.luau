@@ -5,7 +5,7 @@
 return {
 	version = 2,
 
-	gold = 300, -- dá pro 1º ninho (250); sem isso o jogador novo trava (sem tropa = sem ouro)
+	gold = 0, -- o 1º ninho é de graça (BuildService.GiveStarterNest); o 1º upgrade vem das 2 primeiras tropas mortas
 	xp = 0,
 
 	-- coleção. uid = string única (HttpService:GenerateGUID)
@@ -23,7 +23,7 @@ return {
 	builtOnce = {}, -- [buildingId] = true: já construiu esse tipo (as próximas dão só 10% do XP)
 	nestLevel = 1,
 	nestSpecies = {}, -- espécies que o ninho gera como tropa (máx. 3, ver sinergia)
-	plotMobs = { unlockedTier = 1, activeTier = 1 },
+	plotTier = 0, -- tier escolhido da sacada (0 = o maior liberado pelo upgrade "Plot mob tier"). BattleService
 	upgrades = {}, -- [upgradeId] = nível
 	troopConfig = { focus = "nearest", regions = { balcony = true } }, -- Shared.Data.TroopModes
 

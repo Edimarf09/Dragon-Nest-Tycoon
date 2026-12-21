@@ -1,15 +1,17 @@
--- DT: NPCs do mapa. Números PROVISÓRIOS.
+-- DT: NPCs do mapa. Números PROVISÓRIOS (Cofre: Balanceamento → "Escada de força").
+-- force = quantas tropas comuns (vida 100, 12 de dano/s) o bicho vale: vida 100×F, golpe 10×F a cada 1,5 s
+-- → F tropas comuns ganham, F−1 perdem. Ouro/XP sobem junto com o perigo (risco × recompensa).
+local function mob(force: number, xp: number, gold: number)
+	return { maxHp = 100 * force, damage = 10 * force, xp = xp, gold = gold, force = force }
+end
+
+-- Escada de renda (decisão do usuário): sacada < ilhas < mini boss < anel < (tesouro < evento) < Great Boss.
 return {
-	-- frente do plot: o tier sobe com upgrade (mais ouro, mais difícil); o dono pode voltar de tier
-	plotMob = {
-		{ maxHp = 50, damage = 4, xp = 1, gold = 2 },
-		{ maxHp = 90, damage = 7, xp = 2, gold = 4 },
-		{ maxHp = 150, damage = 11, xp = 3, gold = 7 },
-		{ maxHp = 240, damage = 16, xp = 5, gold = 12 },
-		{ maxHp = 380, damage = 23, xp = 8, gold = 20 },
-	},
-	looseMob = { maxHp = 120, damage = 9, xp = 3, gold = 5 }, -- soltos ao redor do centro
-	strongMob = { maxHp = 400, damage = 25, xp = 10, gold = 18 }, -- perto do centro, somem quando o boss nasce
-	miniBoss = { maxHp = 3000, damage = 60, xp = 80, gold = 150 }, -- drop de ovo: Shared.Data.Eggs
-	worldBoss = { maxHp = 40000, damage = 150, xp = 600, gold = 1500 },
+	-- frente do plot: o tier sobe com o upgrade "Plot mob tier" (mais ouro, mais difícil)
+	plotMob = { mob(3, 1, 25), mob(4, 2, 45), mob(5, 3, 75), mob(6.5, 5, 130), mob(8, 8, 200) },
+	-- ilhas das rochas: tier pela distância do centro (1 = borda, 3 = perto do centro). Bando (BattleService.provoke)
+	looseMob = { mob(6, 10, 240), mob(10, 16, 480), mob(15, 24, 900) },
+	strongMob = mob(40, 100, 6000), -- anel perto do centro (somem quando o boss nasce): epic/legendary
+	miniBoss = mob(30, 80, 12000), -- grupo ou 5 tropas legendary (altar solta 5 por jogador). Drop de ovo: Shared.Data.Eggs
+	worldBoss = { maxHp = 40000, damage = 150, xp = 600, gold = 100000 }, -- servidor todo (dividido pelo dano)
 }

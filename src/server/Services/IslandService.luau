@@ -103,7 +103,7 @@ function M.Init(_all)
 end
 
 function M.Start()
-	task.spawn(treasureLoop)
+	if Economy.treasureEnabled then task.spawn(treasureLoop) end
 end
 
 return M
