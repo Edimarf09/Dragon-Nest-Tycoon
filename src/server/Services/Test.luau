@@ -11,6 +11,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
+local Clock = require(script.Parent.Parent.Clock)
 
 local M = {}
 local services
@@ -54,9 +55,9 @@ local function addBot(index: number, spec)
 	services.BattleService.OpenPlot(plot)
 	for i, n in spec.nests or {} do -- cada ninho solta 1 tropa por ciclo, com a mesma vaga/fila do altar
 		task.spawn(function()
-			task.wait(i * 0.5)
+			Clock.wait(i * 0.5)
 			while bot.Parent do
-				task.wait(8 * (1 - services.EconomyService.UpgradeBonus(bot, "nestSpeed")))
+				Clock.wait(8 * (1 - services.EconomyService.UpgradeBonus(bot, "nestSpeed")))
 				if not bot.Parent or not services.BattleService.reserve(plot) then return end
 				services.BattleService.spawnTroop(plot, n[1], Eggs.power({ quality = n[2] or "normal" }))
 			end
@@ -147,7 +148,13 @@ function commands.scenario(player, spec)
 	return ok, err
 end
 
--- ouro e XP ganhos em N segundos (o que entrou de verdade, com todos os bônus ativos)
+-- acelera luta, ninhos e respawns: T:Invoke("speed", 5). Volta pro normal com 1 (ou reiniciando o Play).
+function commands.speed(_player, speed)
+	Clock.setSpeed(speed or 1)
+	return Clock.speed
+end
+
+-- ouro e XP ganhos em N segundos DE JOGO (o que entrou de verdade, com todos os bônus ativos)
 function commands.measure(player, seconds)
 	local x, k = PlayerData.Get(player, "xp"), PlayerData.Get(player, "stats.kills")
 	local economy, gold = services.EconomyService, 0
@@ -161,7 +168,7 @@ function commands.measure(player, seconds)
 		end
 		return addGold(p, amount, kind)
 	end
-	task.wait(seconds or 60)
+	Clock.wait(seconds or 60)
 	economy.AddGold = addGold
 	return { boss = workspace:GetAttribute("BossAlive"), gold = gold, bots = botGold, xp = PlayerData.Get(player, "xp") - x,
 		kills = PlayerData.Get(player, "stats.kills") - k }

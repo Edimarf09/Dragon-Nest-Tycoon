@@ -15,6 +15,7 @@ local Classes = script.Parent.Parent.Classes
 local Troop = require(Classes.Troop)
 local Elements = require(ReplicatedStorage.Shared.Data.Elements)
 local Mob = require(Classes.Mob)
+local Clock = require(script.Parent.Parent.Clock)
 local Players = game:GetService("Players")
 local Shared = ReplicatedStorage.Shared.Data
 local TroopModes = require(Shared.TroopModes)
@@ -114,11 +115,11 @@ function M.spawnTroop(plot, speciesId: string, power: number?, shiny: boolean?)
 	end
 	-- o altar solta uma de cada vez (sem duas saindo juntas)
 	local altarState = altarOf(plot)
-	local now = os.clock()
+	local now = Clock.now()
 	local releaseAt = math.max(now, altarState.nextRelease)
 	altarState.nextRelease = releaseAt + ALTAR_INTERVAL
 	if releaseAt > now then
-		task.wait(releaseAt - now)
+		Clock.wait(releaseAt - now)
 		if plot.owner ~= owner then return end -- plot foi solto enquanto esperava
 	end
 	local troop = Troop.new(speciesId, owner, power)
@@ -267,7 +268,7 @@ local function spawnPlotMob(plot)
 			local list = plotMobs[plot]
 			list[dead] = nil
 			pending[list] = (pending[list] or 0) + 1
-			task.delay(PLOT_MOB_RESPAWN - bonus("mobRespawn"), function()
+			Clock.delay(PLOT_MOB_RESPAWN - bonus("mobRespawn"), function()
 				pending[list] -= 1
 				if plotMobs[plot] == list then fill(plot) end -- trocou de tier/dono: a lista é outra
 			end)
@@ -294,13 +295,13 @@ end
 
 -- novato protegido: pouco tempo no servidor e ainda não atacou ninguém
 local function protected(player: Player): boolean
-	return not attackedSomeone[player] and os.clock() - (joinedAt[player] or 0) < Economy.newbieProtection
+	return not attackedSomeone[player] and Clock.now() - (joinedAt[player] or 0) < Economy.newbieProtection
 end
 
 -- regra em vigor pro dono: o ataque (se ativo) ou a configuração normal
 local function rulesOf(owner: Player)
 	local attack = attacks[owner]
-	if attack and os.clock() < attack.ends and attack.target.Parent then return attack end
+	if attack and Clock.now() < attack.ends and attack.target.Parent then return attack end
 	attacks[owner] = nil
 	return configs[owner] or { focus = "nearest", regions = { balcony = true } }
 end
@@ -499,7 +500,7 @@ local function handleTroops(player: Player, action, a, b, c)
 		if not regions then return false, "Invalid" end
 		if allies(player, target) then return false, "Same party" end
 		if protected(target) then return false, "Player is protected (new)" end
-		local now = os.clock()
+		local now = Clock.now()
 		local readyIn = (lastAttack[player] or -math.huge) + Economy.attackCooldown - now
 		if readyIn > 0 then return false, ("Cooldown: %ds"):format(math.ceil(readyIn)) end
 		local sameIn = (lastAttackOn[player][target.UserId] or -math.huge) + Economy.attackSameTargetCooldown - now
@@ -555,7 +556,7 @@ end
 
 function M.Start()
 	local function added(player: Player)
-		joinedAt[player] = os.clock()
+		joinedAt[player] = Clock.now()
 		lastAttackOn[player] = {}
 		task.spawn(function()
 			while player.Parent and not PlayerData.IsLoaded(player) do task.wait(0.5) end
@@ -576,10 +577,10 @@ function M.Start()
 	PlotService.OnReleased(function(_player, plot) M.ClosePlot(plot) end)
 
 	task.spawn(function()
-		local last = os.clock()
+		local last = Clock.now()
 		while true do
-			task.wait(TICK)
-			local now = os.clock()
+			Clock.wait(TICK)
+			local now = Clock.now()
 			step(now - last)
 			last = now
 		end

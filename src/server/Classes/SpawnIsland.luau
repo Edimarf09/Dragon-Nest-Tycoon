@@ -4,6 +4,7 @@
 local TweenService = game:GetService("TweenService")
 local BattleService = require(script.Parent.Parent.Services.BattleService)
 local RunService = game:GetService("RunService")
+local Clock = require(script.Parent.Parent.Clock)
 
 local RISE_FROM = 500 -- studs abaixo do lugar final (o Workspace.CloudFloor fica em y -400: nasce escondida)
 local RISE_TIME = 4
@@ -11,9 +12,9 @@ local SINK_TIME = 3
 
 -- desliza a ilha de um CFrame pro outro
 local function glide(model: Model, from: CFrame, to: CFrame, duration: number, direction: Enum.EasingDirection)
-	local start = os.clock()
-	while os.clock() - start < duration and model.Parent do
-		local t = TweenService:GetValue((os.clock() - start) / duration, Enum.EasingStyle.Quint, direction)
+	local start = Clock.now()
+	while Clock.now() - start < duration and model.Parent do
+		local t = TweenService:GetValue((Clock.now() - start) / duration, Enum.EasingStyle.Quint, direction)
 		model:PivotTo(from:Lerp(to, t))
 		RunService.Heartbeat:Wait()
 	end

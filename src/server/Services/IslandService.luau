@@ -9,6 +9,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Economy = require(game:GetService("ReplicatedStorage").Shared.Data.Economy)
 local SpawnIsland = require(script.Parent.Parent.Classes.SpawnIsland)
 local Sector = require(script.Parent.Parent.Classes.Sector)
+local Clock = require(script.Parent.Parent.Clock)
 
 local M = {}
 local sectors = {}
@@ -31,7 +32,7 @@ local function miniBosses(folder: Folder)
 			return cf + Vector3.yAxis * math.random(-jitter, jitter)
 		end
 		local island = SpawnIsland.new(marker.Name, template, folder, 1, function(cleared)
-			task.delay(math.random(Economy.miniBossRespawn[1], Economy.miniBossRespawn[2]), function()
+			Clock.delay(math.random(Economy.miniBossRespawn[1], Economy.miniBossRespawn[2]), function()
 				cleared:spawnAt(spot(), true)
 			end)
 		end)
@@ -88,7 +89,7 @@ local function treasureLoop()
 	end)
 	treasure.rewardMultiplier = Economy.treasureMultiplier
 	while true do
-		task.wait(Economy.treasureInterval)
+		Clock.wait(Economy.treasureInterval)
 		if not treasure.model then -- ponytail: se a anterior ainda está viva, pula este ciclo
 			home = sectors[math.random(#sectors)]
 			home:spawnIsland(treasure, true)

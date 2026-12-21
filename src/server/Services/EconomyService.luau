@@ -7,6 +7,7 @@
 -- player attributes GoldPerMin/XpPerMin (pro HUD) e M.BaseRate = só com A+B (ganho offline, pacotes de ouro).
 local Players = game:GetService("Players")
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
+local Clock = require(script.Parent.Parent.Clock)
 local Upgrades = require(game:GetService("ReplicatedStorage").Shared.Data.Upgrades)
 local Premium = require(game:GetService("ReplicatedStorage").Shared.Data.Premium)
 
@@ -86,7 +87,7 @@ function M.Earn(player: Player, kind: string, amount: number, spike: boolean?): 
 	end
 	local h = history[player]
 	-- spike = ganho raro (boss): conta no ganho/min do HUD, mas NÃO na renda base (offline e pacotes de ouro)
-	if h then table.insert(h[kind], { os.clock(), amount * total, if spike then 0 else amount * base }) end
+	if h then table.insert(h[kind], { Clock.now(), amount * total, if spike then 0 else amount * base }) end
 	return whole
 end
 
@@ -94,7 +95,7 @@ end
 local function rate(player, kind): (number, number)
 	local h = history[player]
 	if not h then return 0, 0 end
-	local now = os.clock()
+	local now = Clock.now()
 	local list = h[kind]
 	while list[1] and now - list[1][1] > WINDOW do table.remove(list, 1) end
 	local total, base = 0, 0
@@ -171,7 +172,7 @@ function M.Start()
 		if player.Parent and PlayerData.IsLoaded(player) then M.PayOffline(player, last) end
 	end)
 	local function join(player)
-		history[player] = { gold = {}, xp = {}, joined = os.clock() }
+		history[player] = { gold = {}, xp = {}, joined = Clock.now() }
 	end
 	Players.PlayerAdded:Connect(join)
 	for _, p in Players:GetPlayers() do join(p) end
@@ -196,7 +197,7 @@ function M.Start()
 				if tick5 then
 					PlayerData.Set(player, "lastOnline", os.time()) -- caiu o servidor: conta a partir daqui
 					local h = history[player]
-					if os.clock() - h.joined >= 60 then -- sessão curta não derruba a renda salva
+					if Clock.now() - h.joined >= 60 then -- sessão curta não derruba a renda salva
 						PlayerData.Set(player, "offlineRate", M.BaseRate(player, "gold"))
 					end
 					player:SetAttribute("GoldPackRate", packRate(player)) -- tela de compra mostra quanto vem (mesma conta)

@@ -2,6 +2,7 @@
 -- onde elas podem nascer. Quando uma ilha some, espera o timer e a faz nascer em outro lugar do setor.
 -- Regra anti "sem mob pra farmar": se o setor ficar sem nenhuma ilha viva, uma surge na hora.
 local SpawnIsland = require(script.Parent.SpawnIsland)
+local Clock = require(script.Parent.Parent.Clock)
 
 local Sector = {}
 Sector.__index = Sector
@@ -71,14 +72,14 @@ function Sector:onCleared(island)
 	if not anyAlive then -- nunca deixa o setor sem ilha pra farmar: a que morreu volta na hora
 		self:spawnIsland(island, true)
 	elseif island ~= self.extra then -- as garantidas sempre voltam
-		task.delay(math.random(self.respawn[1], self.respawn[2]), function()
+		Clock.delay(math.random(self.respawn[1], self.respawn[2]), function()
 			self:spawnIsland(island, true)
 		end)
 	end
 	-- a reserva: sorteio a cada morte no setor (se não estiver viva nem já agendada)
 	if self.extra.model or self.extraPending or math.random() >= self.extraChance then return end
 	self.extraPending = true
-	task.delay(math.random(self.respawn[1], self.respawn[2]), function()
+	Clock.delay(math.random(self.respawn[1], self.respawn[2]), function()
 		self.extraPending = false
 		self:spawnIsland(self.extra, true)
 	end)

@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared.Data
 local Elements = require(Shared.Elements)
 local Economy = require(Shared.Economy)
+local Clock = require(script.Parent.Parent.Clock)
 
 local M = {}
 local BattleService, HatchService, EconomyService, QuestService, Analytics
@@ -38,7 +39,7 @@ local function spawnRingMob()
 	mob = BattleService.spawnMob("strongMob", nil, ringSpot(), {
 		onDeath = function()
 			ring[mob] = nil
-			task.delay(math.random(Economy.ringRespawn[1], Economy.ringRespawn[2]), spawnRingMob)
+			Clock.delay(math.random(Economy.ringRespawn[1], Economy.ringRespawn[2]), spawnRingMob)
 		end,
 	})
 	ring[mob] = true
@@ -121,16 +122,16 @@ local function cycle()
 		if #pair == 0 then rollPair() end
 		openRing()
 		workspace:SetAttribute("BossAlive", false)
-		local at = workspace:GetServerTimeNow() + Economy.worldBossInterval
-		workspace:SetAttribute("BossAt", at)
+		local at = Clock.now() + Economy.worldBossInterval
+		workspace:SetAttribute("BossAt", workspace:GetServerTimeNow() + Economy.worldBossInterval)
 		skipWait = false
-		while not skipWait and workspace:GetServerTimeNow() < at do task.wait(1) end
+		while not skipWait and Clock.now() < at do Clock.wait(1) end
 		closeRing()
 		local boss = spawnBoss()
 		M.boss = boss
 		workspace:SetAttribute("BossAlive", true)
-		local leaveAt = os.clock() + Economy.worldBossStay
-		while boss.hp > 0 and os.clock() < leaveAt do task.wait(1) end
+		local leaveAt = Clock.now() + Economy.worldBossStay
+		while boss.hp > 0 and Clock.now() < leaveAt do Clock.wait(1) end
 		if boss.hp > 0 then BattleService.removeMob(boss) end -- ninguém matou: vai embora sem drop
 		M.boss = nil
 		rollPair() -- elementos do próximo (nunca o mesmo par seguido)
