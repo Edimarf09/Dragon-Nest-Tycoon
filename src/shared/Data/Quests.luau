@@ -3,13 +3,13 @@
 --   game = quests do jogo → dão ouro/ovo (diárias, semanais, da temporada), pra quem não liga pro passe também ter objetivo
 -- bonus = recompensa extra ao completar TODAS as quests do período (1× por período)
 -- stat = o que conta: kills | bossKills | hatches | goldEarned | builds | playMinutes
+-- goldEarned não entra em quest que se repete: a renda cresce rápido e qualquer meta vira instantânea (fica pra quests de história)
 -- Cada período sorteia `pick` modelos do pool (sem repetir). Números PROVISÓRIOS (balanceamento).
 local Quests = {}
 
 Quests.pass = {
 	daily = { pick = 3, pool = {
 		{ id = "pd_kills", text = "Defeat %d monsters", stat = "kills", goal = 150, xp = 100 },
-		{ id = "pd_gold", text = "Earn %d gold", stat = "goldEarned", goal = 5000, xp = 100 },
 		{ id = "pd_hatch", text = "Hatch %d eggs", stat = "hatches", goal = 2, xp = 100 },
 		{ id = "pd_play", text = "Play %d minutes", stat = "playMinutes", goal = 20, xp = 100 },
 		{ id = "pd_build", text = "Build %d buildings", stat = "builds", goal = 1, xp = 100 },
@@ -18,14 +18,12 @@ Quests.pass = {
 		{ id = "pw_kills", text = "Defeat %d monsters", stat = "kills", goal = 1500, xp = 400 },
 		{ id = "pw_boss", text = "Fight %d World Bosses", stat = "bossKills", goal = 3, xp = 400 },
 		{ id = "pw_hatch", text = "Hatch %d eggs", stat = "hatches", goal = 12, xp = 400 },
-		{ id = "pw_gold", text = "Earn %d gold", stat = "goldEarned", goal = 60000, xp = 400 },
 		{ id = "pw_play", text = "Play %d minutes", stat = "playMinutes", goal = 180, xp = 400 },
 	} },
 	monthly = { pick = 2, pool = {
 		{ id = "pm_kills", text = "Defeat %d monsters", stat = "kills", goal = 8000, xp = 1500 },
 		{ id = "pm_boss", text = "Fight %d World Bosses", stat = "bossKills", goal = 15, xp = 1500 },
 		{ id = "pm_hatch", text = "Hatch %d eggs", stat = "hatches", goal = 50, xp = 1500 },
-		{ id = "pm_gold", text = "Earn %d gold", stat = "goldEarned", goal = 400000, xp = 1500 },
 	} },
 }
 
@@ -33,7 +31,6 @@ Quests.pass = {
 Quests.game = {
 	daily = { pick = 3, pool = {
 		{ id = "gd_kills", text = "Defeat %d monsters", stat = "kills", goal = 100, reward = { goldMinutes = 5 } },
-		{ id = "gd_gold", text = "Earn %d gold", stat = "goldEarned", goal = 3000, reward = { goldMinutes = 5 } },
 		{ id = "gd_hatch", text = "Hatch %d egg", stat = "hatches", goal = 1, reward = { egg = "common" } },
 		{ id = "gd_play", text = "Play %d minutes", stat = "playMinutes", goal = 15, reward = { goldMinutes = 5 } },
 		{ id = "gd_boss", text = "Fight %d World Boss", stat = "bossKills", goal = 1, reward = { egg = "uncommon" } },
@@ -44,7 +41,6 @@ Quests.game = {
 		{ id = "gw_kills", text = "Defeat %d monsters", stat = "kills", goal = 1200, reward = { goldMinutes = 30 } },
 		{ id = "gw_boss", text = "Fight %d World Bosses", stat = "bossKills", goal = 3, reward = { egg = "rare" } },
 		{ id = "gw_hatch", text = "Hatch %d eggs", stat = "hatches", goal = 10, reward = { egg = "uncommon" } },
-		{ id = "gw_gold", text = "Earn %d gold", stat = "goldEarned", goal = 50000, reward = { goldMinutes = 30 } },
 		{ id = "gw_play", text = "Play %d minutes", stat = "playMinutes", goal = 150, reward = { egg = "rare" } },
 	} },
 	-- "temporada" do jogo: 1× por Season.id (vale com ou sem passe)

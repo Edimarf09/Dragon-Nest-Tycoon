@@ -60,7 +60,6 @@ Season.special = {
 	{ id = "s1_hatch10", text = "Hatch %d eggs", stat = "hatches", goal = 10, xp = 300 },
 	{ id = "s1_boss3", text = "Fight %d World Bosses", stat = "bossKills", goal = 3, xp = 500 },
 	{ id = "s1_kills1000", text = "Defeat %d monsters", stat = "kills", goal = 1000, xp = 500 },
-	{ id = "s1_gold100k", text = "Earn %d gold", stat = "goldEarned", goal = 100000, xp = 600 },
 	{ id = "s1_build10", text = "Build %d buildings", stat = "builds", goal = 10, xp = 300 },
 	{ id = "s1_play600", text = "Play %d minutes", stat = "playMinutes", goal = 600, xp = 800 },
 }

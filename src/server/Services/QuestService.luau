@@ -47,6 +47,10 @@ local function refresh(player)
 				saved[period] = { key = key, list = roll(conf) }
 				dirty[player] = true
 			end
+			local list = saved[period].list
+			for i = #list, 1, -1 do -- quest que saiu do jogo: some do save (senão trava o bônus do período)
+				if not defs[list[i].id] then table.remove(list, i) dirty[player] = true end
+			end
 		end
 	end
 end
