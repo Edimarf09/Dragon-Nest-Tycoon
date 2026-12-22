@@ -12,8 +12,8 @@ local Economy = require(ReplicatedStorage.Shared.Data.Economy)
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local BUTTONS = { "InventoryButton", "SettingsButton" } -- direita: ordem da esquerda pra direita / de cima pra baixo
--- o resto saiu da tela (celular sem espaço): tropas, upgrades, Robux e passe = bancada à esquerda do plot;
--- loja de ovos e quests = ilha central. Ver HubService.
+-- o resto saiu da tela (celular sem espaço): tropas, upgrades, quests, passe e Robux = bancada à esquerda do
+-- plot; loja de ovos = ilha central. Ver HubService.
 local HIDDEN = { "TroopsButton", "PremiumButton", "PassButton", "UpgradesButton", "ShopButton", "QuestsButton" }
 local GAP = 68 -- px entre os botões
 

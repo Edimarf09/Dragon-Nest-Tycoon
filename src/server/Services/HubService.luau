@@ -3,8 +3,9 @@
 --   PlotTemplate.PortalPad.Portal (BasePart)  encostar = vai pra ilha central
 --   Hub.Arrival (BasePart)                    onde chega na ilha (longe do portal, pra não voltar sem querer)
 --   Hub.Portal (BasePart)                     encostar = volta pro checkpoint do SEU plot
---   Hub.EggShop / Hub.QuestBoard: ProximityPrompt com esse nome (o client abre a janela)
---   PlotTemplate.Bench: bancada à esquerda do plot, ProximityPrompts UpgradesBench, TroopsBench, RobuxShop, PassBench
+--   Hub.EggShop: ProximityPrompt com esse nome (o client abre a janela). Meio da ilha = NPCs de quest (futuro)
+--   PlotTemplate.Bench: bancada à esquerda do plot, ProximityPrompts UpgradesBench, TroopsBench, QuestBoard,
+--   PassBench, RobuxShop
 local Players = game:GetService("Players")
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
