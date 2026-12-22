@@ -192,6 +192,11 @@ function commands.earn(player, kind, amount)
 	return `entregou {got} (x{total}, base x{base}) base/min={services.EconomyService.BaseRate(player, kind or "gold")}`
 end
 
+function commands.social(player) -- bônus social atual (amigos/party no servidor) e o multiplicador de ouro
+	local total, base = services.EconomyService.Multiplier(player, "gold")
+	return `social +{services.EconomyService.SocialBonus(player) * 100}% | ouro x{total} (base x{base}) | PartyId "{player.PartyId}"`
+end
+
 function commands.offline(player, seconds, rate)
 	PlayerData.Set(player, "offlineRate", rate or 100)
 	local before = PlayerData.Get(player, "gold")

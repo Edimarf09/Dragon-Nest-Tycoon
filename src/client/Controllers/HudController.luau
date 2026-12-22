@@ -32,7 +32,7 @@ function M.Start()
 		xpBar.GoldBox.Inner.Amount.Text = Format(player:GetAttribute("Gold") or 0)
 	end
 	local function clock(s) return if s >= 3600 then string.format("%d:%02d:%02d", s // 3600, s % 3600 // 60, s % 60) else string.format("%d:%02d", s // 60, s % 60) end
-	-- à direita do ouro: [barra] +10/min  [barra] x2 1:59:49  [XP] x2 59:49 (GoldBox.Rate, texto + sombra)
+	-- à direita do ouro: [barra] +10/min  [barra] x2 1:59:49  [XP] x2 59:49  👥 +7% (GoldBox.Rate, texto + sombra)
 	local function show(name, text)
 		local group = xpBar.GoldBox.Rate[name]
 		group.Visible = text ~= nil
@@ -44,8 +44,10 @@ function M.Start()
 		show("PerMin", if g > 0 then "+" .. Format(g) .. "/min" else nil)
 		show("GoldBoost", if gb then "x2 " .. clock(gb) else nil)
 		show("XpBoost", if xb then "x2 " .. clock(xb) else nil)
+		local social = player:GetAttribute("SocialBonus") -- amigos (+5% cada) + party (+1% por membro), do EconomyService
+		show("Social", if social then "👥   +" .. social .. "%" else nil)
 	end
-	for _, attr in { "GoldPerMin", "GoldBoost", "XpBoost" } do
+	for _, attr in { "GoldPerMin", "GoldBoost", "XpBoost", "SocialBonus" } do
 		player:GetAttributeChangedSignal(attr):Connect(updateRate)
 	end
 	updateRate()

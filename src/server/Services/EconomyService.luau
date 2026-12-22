@@ -1,8 +1,9 @@
 -- Ouro e XP. TODO ganho do jogo passa por M.Earn (fórmula única). Compra/reembolso usam AddGold (sem bônus).
--- Fórmula: Y = X × (100% + A) × (100% + B + C + D). A multiplica à parte: o x2 de Robux dobra sempre.
+-- Fórmula: Y = X × (100% + A) × (100% + B + C + D + E). A multiplica à parte: o x2 de Robux dobra sempre.
 --   A = upgrade de ouro (goldPerKill / xpPerKill)   B = passe permanente x2 (+100%)
 --   C = buff temporário do mapa (workspace attribute GoldBuff / XpBuff, ex. 0.5 = +50%)
 --   D = boost temporário de Robux: save boosts.gold/xp = segundos restantes (+100%; só corre online)
+--   E = bônus social (só ouro): +5% por amigo do Roblox no servidor, +1% por membro da party aqui (party de 4 = +4%)
 -- Sobra decimal fica guardada e soma no próximo ganho. Também mede ganho/min (média de 5 min):
 -- player attributes GoldPerMin/XpPerMin (pro HUD) e M.BaseRate = só com A+B (ganho offline, pacotes de ouro).
 local Players = game:GetService("Players")
@@ -24,6 +25,20 @@ local KIND = {
 }
 local carry = {} -- [Player] = { gold = 0.25, xp = 0 }
 local history = {} -- [Player] = { gold = { {t, total, base}, ... }, xp = {...}, joined = t }
+local friends = {} -- [Player] = { [Player] = true }: amigos no servidor (IsFriendsWithAsync espera a web: checa 1× ao entrar)
+
+-- E da fórmula: amigos aqui × 5% + membros da party aqui × 1% (sozinho na party não conta)
+function M.SocialBonus(player: Player): number
+	local n = 0
+	for _ in friends[player] or {} do n += 1 end
+	local party = 0
+	if player.PartyId ~= "" then
+		for _, other in Players:GetPlayers() do
+			if other.PartyId == player.PartyId then party += 1 end
+		end
+	end
+	return n * Economy.friendGoldBonus + (if party > 1 then party * Economy.partyGoldBonus else 0)
+end
 
 -- kind = de onde veio (telemetria): Gameplay (padrão), Boss, Offline, IAP, Season
 function M.AddGold(player: Player, amount: number, kind: string?)
@@ -59,13 +74,13 @@ function M.UpgradeBonus(player: Player, id: string): number
 	return if def.mult then (1 + def.perLevel) ^ level - 1 else level * def.perLevel
 end
 
--- multiplicadores: base = (1+A) × (1+B) (permanentes) | total = (1+A) × (1+B+C+D) (com os temporários)
+-- multiplicadores: base = (1+A) × (1+B) (permanentes) | total = (1+A) × (1+B+C+D+E) (com os temporários)
 function M.Multiplier(player: Player, kind: string): (number, number)
 	local k = KIND[kind]
 	local upgrade = 1 + M.UpgradeBonus(player, k.upgrade)
 	local pass = 1 + (if PremiumService.Has(player, k.pass) then 1 else 0)
 	local boosted = (PlayerData.Get(player, "boosts." .. kind) or 0) > 0
-	local temp = (workspace:GetAttribute(k.map) or 0) + (if boosted then 1 else 0)
+	local temp = (workspace:GetAttribute(k.map) or 0) + (if boosted then 1 else 0) + (if kind == "gold" then M.SocialBonus(player) else 0)
 	return upgrade * (pass + temp), upgrade * pass
 end
 
@@ -174,11 +189,22 @@ function M.Start()
 	end)
 	local function join(player)
 		history[player] = { gold = {}, xp = {}, joined = Clock.now() }
+		friends[player] = {}
+		for _, other in Players:GetPlayers() do
+			if other == player then continue end
+			task.spawn(function()
+				local ok, yes = pcall(player.IsFriendsWithAsync, player, other.UserId)
+				if ok and yes and friends[player] and friends[other] then
+					friends[player][other], friends[other][player] = true, true
+				end
+			end)
+		end
 	end
 	Players.PlayerAdded:Connect(join)
 	for _, p in Players:GetPlayers() do join(p) end
 	Players.PlayerRemoving:Connect(function(player)
-		carry[player], history[player] = nil, nil
+		carry[player], history[player], friends[player] = nil, nil, nil
+		for _, list in friends do list[player] = nil end
 	end)
 	task.spawn(function()
 		local ticks = 0
@@ -196,6 +222,8 @@ function M.Start()
 					if tick5 then player:SetAttribute(k.attr, math.floor(rate(player, kind))) end
 				end
 				if tick5 then
+					local social = math.round(M.SocialBonus(player) * 100) -- HUD: amigos + party somados, em %
+					player:SetAttribute("SocialBonus", if social > 0 then social else nil)
 					PlayerData.Set(player, "lastOnline", os.time()) -- caiu o servidor: conta a partir daqui
 					local h = history[player]
 					if Clock.now() - h.joined >= 60 then -- sessão curta não derruba a renda salva
