@@ -3,7 +3,8 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedFirst": {
-      "Loading": { "$path": "src/first/Loading.client.luau" }
+      "Loading": { "$path": "src/first/Loading.client.luau" },
+      "LogoAnim": { "$path": "src/first/LogoAnim.luau" }
     },
     "ReplicatedStorage": {
       "Shared": { "$path": "src/shared" }

@@ -14,7 +14,6 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local TWEEN = TweenInfo.new(0.8, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-local FADE = TweenInfo.new(0.4, Enum.EasingStyle.Sine)
 
 local M = {}
 local controllers
@@ -27,14 +26,54 @@ local highlight
 local plotConns = {}
 
 -- Tela preta (ReplicatedFirst.LoadingScreen, posta no PlayerGui pelo script Loading).
--- fade(true) escurece, fade(false) clareia. Espera terminar.
+-- Cortina preta (LoadingScreen.Curtain) por cima de tudo. Só ela anima; o loading (Fade: fundo + logo + barra)
+-- liga/desliga NA HORA, com a cortina toda preta. Assim nunca mistura loading com jogo:
+--   fade(true):  cortina fecha sobre o jogo → liga o loading → cortina abre mostrando o loading
+--   fade(false): cortina fecha sobre o loading → desliga o loading → cortina abre mostrando o jogo
+-- Espera terminar. Preto ≤ 0,8 s de cada vez (o usuário pediu no máximo 2 s).
+local function curtain(screen, goal: number, seconds: number)
+	local t = TweenService:Create(screen.Curtain, TweenInfo.new(seconds, Enum.EasingStyle.Sine), { BackgroundTransparency = goal })
+	t:Play()
+	t.Completed:Wait()
+end
 local function fade(toBlack: boolean)
 	local screen = player.PlayerGui:WaitForChild("LoadingScreen")
-	screen.Enabled = true
-	local tween = TweenService:Create(screen.Fade, FADE, { GroupTransparency = if toBlack then 0 else 1 })
-	tween:Play()
-	tween.Completed:Wait()
-	screen.Enabled = toBlack
+	if toBlack then
+		screen:SetAttribute("Progress", 0) -- barra começa vazia
+		screen.Fade.Visible = false
+		screen.Curtain.BackgroundTransparency = 1
+		screen.Enabled = true
+		curtain(screen, 0, 0.7)
+		screen.Fade.Visible = true
+		curtain(screen, 1, 0.6)
+	else
+		curtain(screen, 0, 0.6)
+		screen.Fade.Visible = false
+		curtain(screen, 1, 0.8)
+		screen.Enabled = false
+	end
+end
+
+-- Loading de verdade: cada etapa espera o que precisa existir; a barra (LoadingScreen.Fade.Content.Bar) segue o
+-- atributo Progress da tela. steps = { { peso, function(report) ... end } }; report(0..1) = quanto da etapa já foi.
+local function runLoading(steps)
+	local screen = player.PlayerGui:WaitForChild("LoadingScreen")
+	local total, done = 0, 0
+	for _, s in steps do total += s[1] end
+	screen:SetAttribute("Progress", 0)
+	for _, s in steps do
+		s[2](function(f) screen:SetAttribute("Progress", (done + s[1] * math.clamp(f, 0, 1)) / total) end)
+		done += s[1]
+		screen:SetAttribute("Progress", done / total)
+	end
+end
+
+-- espera cada filho (StreamingEnabled: o 3D chega aos poucos). Nunca trava: 10 s e segue com aviso.
+local function need(parent: Instance, names: { string }, report)
+	for i, name in names do
+		if not parent:WaitForChild(name, 10) then warn(`[Loading] {parent:GetFullName()}.{name} não chegou`) end
+		report(i / #names)
+	end
 end
 
 local function attr(name: string): number
@@ -175,8 +214,13 @@ local function tryClaim()
 		-- espera o personagem NOVO (o do plot); se tinha um velho, a câmera não pode seguir ele
 		local character = player.Character
 		if not character or character == old then character = player.CharacterAdded:Wait() end
+		-- atrás da tela preta: personagem e as peças do plot que aparecem na tela já chegaram
+		local plot = plotModel(current)
+		runLoading({
+			{ 1, function(report) need(character, { "Humanoid", "HumanoidRootPart" }, report) end },
+			{ 3, function(report) if plot then need(plot, { "Base", "Balcony", "Checkpoint", "Altar", "Slots", "Bench", "PortalPad" }, report) end end },
+		})
 		enterGame(character)
-		task.wait(0.5) -- dá tempo do plot/personagem carregarem atrás da tela preta
 		fade(false)
 	else
 		fade(false)
@@ -286,12 +330,40 @@ function M.Start()
 		end
 	end)
 
+	local logo = home:FindFirstChild("Logo")
+	if logo then require(game:GetService("ReplicatedFirst"):WaitForChild("LogoAnim"))(logo) end
 	gui.Enabled = true
 	blur.Enabled = true
 	showHome()
-	if not game:IsLoaded() then game.Loaded:Wait() end
-	-- tempo mínimo da tela de loading (atributo MinSeconds no editor)
 	local screen = player.PlayerGui:WaitForChild("LoadingScreen")
+	runLoading({
+		{ 1, function() if not game:IsLoaded() then game.Loaded:Wait() end end },
+		-- imagens das telas (menu, HUD, lojas): já baixadas quando abrirem. Do StarterGui porque o HUD só vai pro
+		-- PlayerGui quando o personagem nasce. PreloadAsync precisa do ImageLabel (o id solto falha).
+		{ 4, function(report)
+			local list = {}
+			for _, root in { game:GetService("StarterGui"), ReplicatedStorage } do
+				for _, d in root:GetDescendants() do
+					if (d:IsA("ImageLabel") or d:IsA("ImageButton")) and d.Image ~= "" then table.insert(list, d) end
+				end
+			end
+			table.move(controllers.ButtonSkinController.Images(), 1, -1, #list + 1, list) -- hover/click dos botões
+			local n = 0
+			game:GetService("ContentProvider"):PreloadAsync(list, function() n += 1 report(n / #list) end)
+		end },
+		-- o que aparece atrás do menu: a câmera e as ilhas dos plots
+		{ 2, function(report)
+			need(workspace, { "MenuCamera" }, function() end)
+			local plots = {}
+			for i = 1, plotCount() do table.insert(plots, "Plot" .. i) end
+			for i, name in plots do
+				local plot = workspace.Plots:WaitForChild(name, 10)
+				if plot then need(plot, { "Base" }, function() end) end
+				report(i / #plots)
+			end
+		end },
+	})
+	-- tempo mínimo da tela de loading (atributo MinSeconds no editor): a logo aparece um pouco
 	local elapsed = os.clock() - (screen:GetAttribute("StartedAt") or os.clock())
 	task.wait(math.max((screen:GetAttribute("MinSeconds") or 0) - elapsed, 0.3))
 	fade(false) -- tira a tela de loading: o menu já está pronto atrás
