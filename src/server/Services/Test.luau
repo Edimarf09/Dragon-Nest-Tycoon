@@ -123,6 +123,10 @@ end
 -- spec.bots = { spec, ... } (até 7: plots 2 a 8) | spec.pvp = false desliga briga entre jogadores
 -- spec.passes = true mantém os passes de Robux do save (padrão: jogador grátis)
 -- cada ninho vai numa placa de altar (Altar1..6) com um dragão novo daquela espécie/qualidade.
+function commands.claim(player, index) -- pega o plot sem clicar no PLAY do menu (personagem nasce no checkpoint)
+	return services.PlotService.Claim(player, index or 1)
+end
+
 function commands.scenario(player, spec)
 	local Species = require(game:GetService("ReplicatedStorage").Shared.Data.Species)
 	clearBots()

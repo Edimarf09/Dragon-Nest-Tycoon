@@ -50,7 +50,7 @@ local function build(radius: number)
 		gui.Parent = panel
 		panel.Parent = wall
 	end
-	wall.WorldPivot = CFrame.new() -- pivô no chão do centro: PivotTo só move em X/Z
+	wall.WorldPivot = CFrame.new() -- pivô no chão do centro: PivotTo move em X/Z (e sobe com a câmera acima de 300)
 	wall.Parent = workspace.CurrentCamera -- só existe neste client
 	lastPos = Vector3.new(math.huge, 0, 0) -- força reposicionar
 end
@@ -64,7 +64,7 @@ function M.Start()
 	end)
 	RunService.RenderStepped:Connect(function()
 		local cam = workspace.CurrentCamera.CFrame.Position
-		local flat = Vector3.new(cam.X, 0, cam.Z)
+		local flat = Vector3.new(cam.X, math.max(0, cam.Y - 300), cam.Z) -- lá no alto (ilha central) o tubo sobe junto
 		if wall and (flat - lastPos).Magnitude > FOLLOW then
 			lastPos = flat
 			wall:PivotTo(CFrame.new(flat))

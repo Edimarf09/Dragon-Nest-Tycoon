@@ -6,6 +6,7 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Premium = require(Shared.Data.Premium)
@@ -165,9 +166,9 @@ function M.Start()
 	for _, b in panel.Tabs:GetChildren() do
 		if b:IsA("GuiButton") then b.Activated:Connect(function() tab = b.Name refresh() end) end
 	end
-	hud.PremiumButton.Activated:Connect(function()
-		if window:toggle() then refresh() end
-	end)
+	-- bancada à esquerda do plot (ProximityPrompt "RobuxShop"); afastou = fecha
+	ProximityPromptService.PromptTriggered:Connect(function(prompt) if prompt.Name == "RobuxShop" then window:open() refresh() end end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt) if prompt.Name == "RobuxShop" then window:close() end end)
 	panel.Close.Activated:Connect(function() window:close() end)
 	-- preço regional chegou do Roblox: redesenha (vários chegam juntos → 1 redesenho)
 	local pending = false

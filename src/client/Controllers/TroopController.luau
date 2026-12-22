@@ -1,6 +1,7 @@
 -- Painel TROOPS (StarterGui.HUD.TroopPanel): foco, regiões e o botão de atacar um jogador.
 -- O client só pede; o servidor (BattleService, remote Troops) valida cooldown, party e novato.
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Window = require(script.Parent.Parent.Classes.Window)
 local TroopModes = require(ReplicatedStorage:WaitForChild("Shared").Data.TroopModes)
@@ -75,7 +76,9 @@ function M.Start()
 	function M.Toggle()
 		if window:toggle() then status("") end
 	end
-	hud.TroopsButton.Activated:Connect(M.Toggle)
+	-- bancada à esquerda do plot (ProximityPrompt "TroopsBench"); afastou = fecha. Controle: atalho D-pad continua
+	ProximityPromptService.PromptTriggered:Connect(function(prompt) if prompt.Name == "TroopsBench" and not window:isShown() then M.Toggle() end end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt) if prompt.Name == "TroopsBench" then window:close() end end)
 	panel.Close.Activated:Connect(function()
 		window:close()
 	end)

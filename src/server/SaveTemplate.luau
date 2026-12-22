@@ -48,5 +48,6 @@ return {
 
 	-- firstJoin = os.time() da 1ª entrada; robuxSpent = Robux gastos (telemetria: pagou ou não)
 	stats = { kills = 0, bossKills = 0, goldEarned = 0, playSeconds = 0, firstJoin = 0, robuxSpent = 0 },
+	rankStart = { id = 0, gold = 0, xp = 0 }, -- totais no começo da temporada `id` (RankService: ranking da temporada)
 	marcos = {}, -- [marco] = stats.playSeconds quando chegou (Analytics.Mark; ex. level_100, rarity_epic)
 }

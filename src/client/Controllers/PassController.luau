@@ -1,11 +1,12 @@
 -- Passe da temporada + quests. Só espelha: o servidor (SeasonService/QuestService) manda o estado.
 -- Visual no editor:
 --   HUD.PassButton / PassPanel (Title, Info, BuyPremium, Tabs Rewards/Quests/Skins, Grid 3 colunas, List, Close)
---   HUD.QuestsButton / QuestsPanel (Title, Info, List, Close) = quests do JOGO (separadas das do passe)
+--   Hub.QuestBoard (ProximityPrompt) / HUD.QuestsPanel (Title, Info, List, Close) = quests do JOGO (separadas das do passe)
 --   ReplicatedStorage.UITemplates.QuestRow (Label, Reward, Bar.Fill, Bar.Count)
 -- Rewards: cada linha = [Tier n] [grátis] [premium]. Pego = faixa ✓; premium sem comprar = LOCKED.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Season = require(Shared.Data.Season)
 local Premium = require(Shared.Data.Premium)
@@ -181,8 +182,12 @@ function M.Start()
 		local ok, err = controllers.PremiumController.Buy(Season.productKey)
 		if not ok then pass.Info.Text = err or "Error" end
 	end)
-	hud.PassButton.Activated:Connect(function() if passWindow:toggle() then fetch() end end)
-	hud.QuestsButton.Activated:Connect(function() if questsWindow:toggle() then fetch() end end)
+	-- bancada à esquerda do plot (ProximityPrompt "PassBench"); afastou = fecha
+	ProximityPromptService.PromptTriggered:Connect(function(prompt) if prompt.Name == "PassBench" then passWindow:open() fetch() end end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt) if prompt.Name == "PassBench" then passWindow:close() end end)
+	-- quadro de quests na ilha central (ProximityPrompt "QuestBoard"); afastou = fecha
+	ProximityPromptService.PromptTriggered:Connect(function(prompt) if prompt.Name == "QuestBoard" then questsWindow:open() fetch() end end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt) if prompt.Name == "QuestBoard" then questsWindow:close() end end)
 	pass.Close.Activated:Connect(function() passWindow:close() end)
 	questsPanel.Close.Activated:Connect(function() questsWindow:close() end)
 end

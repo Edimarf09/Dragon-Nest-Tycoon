@@ -1,10 +1,11 @@
 -- Loja em ouro (ovos) e Upgrades: cada uma com seu botão e sua janela (não misturar pra não confundir).
--- Visual no editor: HUD.ShopButton/ShopPanel e HUD.UpgradesButton/UpgradesPanel
+-- Visual no editor: Hub.EggShop (ProximityPrompt)/HUD.ShopPanel e HUD.UpgradesButton/UpgradesPanel
 -- (Title, Grid de cards — Classes/Card —, Odds na loja, Close). Clicar no card = comprar (ouro: sem
 -- janela de confirmação). O servidor (ShopService) valida e cobra.
 local Players = game:GetService("Players")
 local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local Shared = ReplicatedStorage:WaitForChild("Shared").Data
 local Shop = require(Shared.Shop)
 local Upgrades = require(Shared.Upgrades)
@@ -86,7 +87,9 @@ function M.Start()
 	end
 	workspace:GetAttributeChangedSignal("BossElements"):Connect(shopOdds) -- tipo do boss muda as chances
 	shopOdds()
-	hud.ShopButton.Activated:Connect(function() shopWindow:toggle() end)
+	-- abre na barraca da ilha central (ProximityPrompt "EggShop"); afastou = fecha
+	ProximityPromptService.PromptTriggered:Connect(function(prompt) if prompt.Name == "EggShop" then shopWindow:open() end end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt) if prompt.Name == "EggShop" then shopWindow:close() end end)
 	shop.Close.Activated:Connect(function() shopWindow:close() end)
 
 	-- upgrades: nível atual e preço do próximo (cards refeitos a cada compra); no máximo = faixa MAX
@@ -124,6 +127,8 @@ function M.Start()
 		if upWindow:toggle() then refresh() end
 	end)
 	up.Close.Activated:Connect(function() upWindow:close() end)
+	ProximityPromptService.PromptTriggered:Connect(function(prompt) if prompt.Name == "UpgradesBench" then upWindow:open() refresh() end end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt) if prompt.Name == "UpgradesBench" then upWindow:close() end end)
 end
 
 return M
