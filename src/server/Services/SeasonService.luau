@@ -107,6 +107,12 @@ local function paint(part: BasePart, skin)
 	part.Material = Enum.Material[if skin then skin.material else part:GetAttribute("OrigMaterial")]
 end
 
+-- skin de ilha pinta a grama (a Base é invisível); a cor multiplica a cor por vértice da malha (normal 222,222,222)
+local function grass(plot): BasePart
+	local visual = plot.model:FindFirstChild("Visual")
+	return visual and visual:FindFirstChild("Terrain_Grass") or plot.base
+end
+
 local function stationParts(plot)
 	local list = {}
 	local folder = plot.model:FindFirstChild("Buildings")
@@ -121,7 +127,7 @@ local function apply(player: Player)
 	local plot = PlotService.GetPlot(player)
 	if not plot then return end
 	local island = Season.skins[M.Equipped(player, "island") or ""]
-	paint(plot.base, island)
+	paint(grass(plot), island)
 	local station = Season.skins[M.Equipped(player, "station") or ""]
 	for _, part in stationParts(plot) do paint(part, station) end
 	if not watching[plot] then
@@ -195,7 +201,7 @@ function M.Start()
 		task.defer(apply, player) -- depois do BuildService montar as construções
 	end)
 	PlotService.OnReleased(function(_player, plot)
-		paint(plot.base, nil) -- plot volta ao normal pro próximo dono
+		paint(grass(plot), nil) -- plot volta ao normal pro próximo dono
 		if watching[plot] then watching[plot]:Disconnect() watching[plot] = nil end
 	end)
 end

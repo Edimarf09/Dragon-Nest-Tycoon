@@ -47,7 +47,9 @@ local function apply(button: GuiButton)
 			elseif state == Enum.GuiState.Hover or GuiService.SelectedObject == button then 2
 			else 1
 		for i, img in layers do
-			img.ImageTransparency = if i == current then 0 else 1 -- transparente (não Visible=false): segue carregada
+			-- 0,99 e não 1: o Roblox nem baixa imagem 100% transparente (nem com Visible=false), aí o hover/click
+			-- aparecia vazio na 1ª vez. A 0,99 ela baixa junto e fica invisível na prática.
+			img.ImageTransparency = if i == current then 0 else 0.99
 			img.SliceScale = button.AbsoluteSize.Y / 286 -- borda proporcional à altura do botão
 		end
 		if label and button:IsA("TextButton") then label.Text = button.Text end

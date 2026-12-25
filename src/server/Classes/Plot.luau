@@ -2,16 +2,13 @@
 -- marcador Workspace.Plots.PlotN). Esta classe só aplica a lógica.
 -- Estrutura esperada do template (pode decorar à vontade, só manter esses nomes):
 --   PlotTemplate (Model, PrimaryPart = Base)
---     Base        (BasePart)       chão do plot; muda de cor com dono
+--     Base        (BasePart)       invisível: referência do plot (o chão que aparece é Visual.Terrain_Grass)
 --     Checkpoint  (SpawnLocation)  onde o dono nasce/renasce
---     Balcony     (BasePart)       sacada em semicírculo na frente; muda de cor junto com a Base
+--     Balcony     (BasePart)       invisível: cilindro com o topo no piso da sacada (onFloor dos slimes)
 --     MobSpawn    (BasePart)       área invisível na sacada onde os bichos do plot nascem (parte 4)
 --     Base.Sign   (BillboardGui) > Label (TextLabel)  nome do dono (some quando livre)
 local Plot = {}
 Plot.__index = Plot
-
-local FREE_COLOR = Color3.fromRGB(130, 130, 130)
-local OWNED_COLOR = Color3.fromRGB(95, 170, 95)
 
 local function need(parent: Instance, name: string, class: string)
 	local child = parent:FindFirstChild(name)
@@ -40,8 +37,6 @@ end
 -- Use via PlotService.Claim/Release (eles mantêm a relação 1 ↔ 1 nos dois lados).
 function Plot:claim(player: Player)
 	self.owner = player
-	self.base.Color = OWNED_COLOR
-	self.balcony.Color = OWNED_COLOR
 	self.label.Text = player.DisplayName
 	self.label.Parent.Enabled = true
 	player.RespawnLocation = self.checkpoint -- só o dono renasce aqui
@@ -60,8 +55,6 @@ function Plot:release()
 	end
 	self.model:SetAttribute("OwnerUserId", nil)
 	self.owner = nil
-	self.base.Color = FREE_COLOR
-	self.balcony.Color = FREE_COLOR
 	self.label.Text = ""
 	self.label.Parent.Enabled = false -- plot livre: sem letreiro
 	table.clear(self.mobs) -- TODO parte 4: remover os mobs do mundo

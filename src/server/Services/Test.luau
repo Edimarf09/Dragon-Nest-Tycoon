@@ -230,6 +230,29 @@ function commands.upgrade(player, id, level)
 	return id .. " = " .. tostring(level)
 end
 
+-- regiões das tropas sem abrir o painel: T:Invoke("troops", { islands = true })  (volta: { balcony = true })
+function commands.troops(player, regions)
+	return services.BattleService.HandleTroops(player, "config", "nearest", regions or { balcony = true })
+end
+
+-- troca os ninhos do plot por ninho de fogo com dragão de fogo (testar o dragão animado): T:Invoke("fireNest")
+function commands.fireNest(player)
+	local buildings = PlayerData.Get(player, "buildings")
+	local n = 0
+	for slot, b in buildings do
+		if b.id:match("Nest$") and b.id ~= "breedingNest" then
+			n += 1
+			PlayerData.Set(player, "dragons.testFire" .. n, { species = "fire", quality = "normal", obtainedAt = os.time() })
+			PlayerData.Set(player, "buildings." .. slot, { id = "fireNest", level = b.level, dragon = "testFire" .. n })
+		end
+	end
+	local plot = services.PlotService.GetPlot(player)
+	local index = plot and table.find(services.PlotService.GetPlots(), plot) or 1
+	services.PlotService.Release(player)
+	services.PlotService.Claim(player, index)
+	return n .. " ninho(s) agora de fogo"
+end
+
 function M.Init(all)
 	services = all
 end

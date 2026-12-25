@@ -52,7 +52,7 @@ local function mobZone(zonePart: BasePart)
 	folder.Parent = zonePart.Parent
 	local zone = {
 		center = zonePart.Position,
-		outer = zonePart.Size.Y / 2,
+		outer = zonePart:GetAttribute("OuterRadius") or zonePart.Size.Y / 2, -- peça vai só até 2048 studs
 		height = zonePart.Size.X, -- cilindro em pé: altura = Size.X
 		inner = zonePart:GetAttribute("InnerRadius") or 0,
 		gap = zonePart:GetAttribute("MinGap") or 0,

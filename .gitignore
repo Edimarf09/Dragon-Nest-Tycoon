@@ -25,3 +25,4 @@ Cofre */
 
 # Imagens de referência/geradas (o jogo usa o que está em assets/)
 Concepts/
+src/server/AnimBake/

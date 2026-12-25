@@ -108,14 +108,23 @@ function M.Init(_all)
 end
 
 function M.Start()
-	-- No menu ainda não existe personagem: o streaming carrega em volta do centro do mapa,
-	-- pra quem está no menu ver o jogo rodando atrás.
-	local menuCenter = workspace:WaitForChild("MenuCamera"):WaitForChild("Center")
+	-- No menu ainda não existe personagem. 2 momentos:
+	--   tela inicial: streaming num ponto vazio do céu (MenuCamera.SkyFocus) → nenhuma ilha baixa no menu;
+	--   escolher plot: o client avisa (MenuStage "choose") e o streaming vai pro centro, baixando as ilhas.
+	local menuCamera = workspace:WaitForChild("MenuCamera")
+	local menuCenter, skyFocus = menuCamera:WaitForChild("Center"), menuCamera:WaitForChild("SkyFocus")
 	local function focusMenu(player)
 		if not plotOf[player] then
-			player.ReplicationFocus = menuCenter
+			player.ReplicationFocus = skyFocus
 		end
 	end
+	local stage = Instance.new("RemoteEvent")
+	stage.Name = "MenuStage"
+	stage.OnServerEvent:Connect(function(player, where)
+		if plotOf[player] then return end -- já está jogando: o streaming segue o personagem
+		player.ReplicationFocus = if where == "choose" then menuCenter else skyFocus
+	end)
+	stage.Parent = ReplicatedStorage:WaitForChild("Remotes")
 	Players.PlayerAdded:Connect(focusMenu)
 	for _, player in Players:GetPlayers() do
 		focusMenu(player)

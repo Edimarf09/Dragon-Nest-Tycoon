@@ -1,7 +1,13 @@
--- Menu inicial: câmera orbitando o centro + blur. Play → câmera atrás de um plot livre, olhando
--- pro centro; setas < > passam pro próximo plot livre; CHOOSE pega o plot e nasce no checkpoint.
--- Visual no editor: StarterGui.MainMenu, Lighting.MenuBlur,
--- Workspace.MenuCamera (Model Persistent: Center + atributos OrbitRadius/OrbitHeight/OrbitSpeed/ChooseDistance/ChooseHeight).
+-- Menu em 2 momentos (ideia do usuário: o menu não carrega ilha nenhuma):
+--   1. tela inicial: cena só do client (ReplicatedStorage.MenuScene clonada; céu limpo, sem ilhas, sem blur).
+--      Câmera parada em MenuScene.CameraPoint. Cenas: cada ModuleScript em MenuScene.Scenes é function(scene)
+--      que toca e volta (dragões, quando existirem); rodam em ciclo, por ordem de nome, enquanto o menu fica aberto.
+--   2. PLAY: sem tela de loading. Servidor manda o streaming pras ilhas (MenuStage) e a câmera voa do céu até o
+--      1º plot livre; os botões da escolha só aparecem quando ela chega.
+--      Câmera atrás de um plot livre, olhando pro centro; setas < > passam pro próximo plot livre;
+--      CHOOSE pega o plot e nasce no checkpoint. BACK volta pra cena (e as ilhas saem do streaming).
+-- Visual no editor: StarterGui.MainMenu, ReplicatedStorage.MenuScene,
+-- Workspace.MenuCamera (Model Persistent: Center, SkyFocus + atributos ChooseDistance/ChooseHeight).
 -- Controle: o analógico navega entre os botões (Play/Settings, Choose/Back); na escolha do plot o
 -- D-pad ←/→ são as setas e o B volta.
 local Players = game:GetService("Players")
@@ -18,8 +24,9 @@ local TWEEN = TweenInfo.new(0.8, Enum.EasingStyle.Quint, Enum.EasingDirection.Ou
 local M = {}
 local controllers
 local gui, home, choose, hint
-local blur, menuCamera, center
-local orbitConn
+local homePos -- posição do Home no editor (ele sai voando pra cima no PLAY)
+local menuCamera, center
+local scene, sceneThread -- cena do menu (clone local) e o ciclo das cenas
 local busy = false
 local current -- índice do plot sendo mostrado
 local highlight
@@ -52,6 +59,18 @@ local function fade(toBlack: boolean)
 		curtain(screen, 1, 0.8)
 		screen.Enabled = false
 	end
+end
+
+-- Troca sem loading (BACK): cortina fecha, troca, abre.
+local function blackout(fn)
+	local screen = player.PlayerGui:WaitForChild("LoadingScreen")
+	screen.Fade.Visible = false
+	screen.Curtain.BackgroundTransparency = 1
+	screen.Enabled = true
+	curtain(screen, 0, 0.5)
+	fn()
+	curtain(screen, 1, 0.6)
+	screen.Enabled = false
 end
 
 -- Loading de verdade: cada etapa espera o que precisa existir; a barra (LoadingScreen.Fade.Content.Bar) segue o
@@ -105,27 +124,39 @@ local function nextFree(from: number, step: number): number?
 	return nil
 end
 
-local function startOrbit()
+local function startScene()
+	if scene then return end
+	scene = ReplicatedStorage.MenuScene:Clone()
+	scene.Parent = workspace
 	camera.CameraType = Enum.CameraType.Scriptable
-	local c = center.Position
-	local offset = camera.CFrame.Position - c
-	local angle = math.atan2(offset.Z, offset.X) -- continua de onde a câmera está
-	orbitConn = RunService.RenderStepped:Connect(function(dt)
-		angle += dt * attr("OrbitSpeed")
-		local r = attr("OrbitRadius")
-		camera.CFrame = CFrame.lookAt(c + Vector3.new(math.cos(angle) * r, attr("OrbitHeight"), math.sin(angle) * r), c)
+	camera.CFrame = scene.CameraPoint.CFrame
+	local list = scene.Scenes:GetChildren()
+	table.sort(list, function(a, b) return a.Name < b.Name end)
+	if #list == 0 then return end -- ainda sem cenas: só o céu
+	sceneThread = task.spawn(function()
+		while true do
+			for _, module in list do
+				require(module)(scene)
+			end
+		end
 	end)
 end
 
-local function stopOrbit()
-	if orbitConn then
-		orbitConn:Disconnect()
-		orbitConn = nil
-	end
+local function stopScene()
+	if sceneThread then task.cancel(sceneThread) sceneThread = nil end
+	if scene then scene:Destroy() scene = nil end
+end
+
+-- onde a câmera fica pra mostrar o plot: atrás dele, mais baixa, olhando pro centro
+local function plotView(index: number): CFrame
+	local base = plotModel(index).PrimaryPart
+	local c = center.Position
+	local away = base.Position - Vector3.new(c.X, base.Position.Y, c.Z)
+	return CFrame.lookAt(base.Position + away.Unit * attr("ChooseDistance") + Vector3.yAxis * attr("ChooseHeight"), c)
 end
 
 -- câmera atrás do plot, mais baixa, olhando pro centro
-local function showPlot(index: number?)
+local function showPlot(index: number?, instant: boolean?)
 	current = index
 	if highlight then highlight:Destroy() highlight = nil end
 	choose.Select.Visible = index ~= nil
@@ -134,11 +165,8 @@ local function showPlot(index: number?)
 		return
 	end
 	hint.Text = "Island " .. index
-	local base = plotModel(index).PrimaryPart
-	local c = center.Position
-	local away = base.Position - Vector3.new(c.X, base.Position.Y, c.Z)
-	local camPos = base.Position + away.Unit * attr("ChooseDistance") + Vector3.yAxis * attr("ChooseHeight")
-	TweenService:Create(camera, TWEEN, { CFrame = CFrame.lookAt(camPos, c) }):Play()
+	local target = plotView(index)
+	if instant then camera.CFrame = target else TweenService:Create(camera, TWEEN, { CFrame = target }):Play() end
 
 	highlight = Instance.new("Highlight")
 	highlight.FillColor = Color3.fromRGB(255, 215, 90)
@@ -166,16 +194,15 @@ end
 local function showHome()
 	clearChoose()
 	choose.Visible = false
+	home.Position = homePos
 	home.Visible = true
-	stopOrbit()
-	startOrbit()
+	startScene()
 	selectFor(home.Buttons.Play)
 end
 
 local function showChoosePlot()
 	home.Visible = false
 	choose.Visible = true
-	stopOrbit()
 	camera.CameraType = Enum.CameraType.Scriptable
 	-- se alguém pegar o plot que estou vendo, pula pro próximo livre
 	for _, m in workspace.Plots:GetChildren() do
@@ -188,17 +215,126 @@ local function showChoosePlot()
 			end
 		end))
 	end
-	showPlot(nextFree(0, 1))
+	showPlot(nextFree(0, 1), true) -- na hora: a cortina ainda está preta
 	selectFor(choose.Select)
+end
+
+-- PLAY: 2º momento, sem tela de loading ("loading interativo", pedido do usuário): a câmera voa do céu
+-- numa curva até o 1º plot livre e só então aparecem os botões da escolha. As ilhas vão chegando durante o voo.
+-- ponytail: só a câmera voa; quando o dragão existir ele vai preso na frente da câmera (o "dragão levando").
+local FLIGHT_SECONDS = 6
+
+-- Nuvem do voo (ideia do usuário): logo no começo a câmera atravessa uma camada de nuvem e sai dela já perto das
+-- ilhas. Camadas de fx_cloud crescendo na tela + um véu da cor da neblina no meio. Cobre o momento em que a parede
+-- de neblina (FogWallController) entra na tela. As camadas ficam em 0,99 (não 1) pra já estarem baixadas.
+local CLOUD = "rbxassetid://125424049617546"
+-- trecho do voo (0..1): fecha rápido logo no começo (as ilhas/parede começam a aparecer ~10% do voo, medido em
+-- vídeo), fica denso e só abre depois da metade, já perto das ilhas
+local CLOUD_IN, CLOUD_HOLD, CLOUD_OUT = 0.08, 0.42, 0.6
+local clouds -- { gui, veil, layers }
+local function makeClouds()
+	local g = Instance.new("ScreenGui")
+	g.Name = "FlightClouds"
+	g.IgnoreGuiInset = true
+	g.DisplayOrder = 50 -- abaixo da tela de loading (100)
+	g.ResetOnSpawn = false
+	local veil = Instance.new("Frame")
+	veil.Size = UDim2.fromScale(1, 1)
+	veil.BorderSizePixel = 0
+	veil.BackgroundColor3 = game:GetService("Lighting").FogColor
+	veil.BackgroundTransparency = 1
+	veil.Parent = g
+	local layers = {}
+	for i = 1, 5 do
+		local img = Instance.new("ImageLabel")
+		img.BackgroundTransparency = 1
+		img.Image = CLOUD
+		img.ImageTransparency = 0.99
+		img.AnchorPoint = Vector2.new(0.5, 0.5)
+		img.SizeConstraint = Enum.SizeConstraint.RelativeXX
+		img.Rotation = i * 67
+		img.Parent = g
+		layers[i] = { img = img, x = 0.5 + math.cos(i * 2.4) * 0.25, y = 0.5 + math.sin(i * 2.4) * 0.2, delay = (i - 1) * 0.06 }
+	end
+	g.Parent = player.PlayerGui
+	clouds = { gui = g, veil = veil, layers = layers }
+end
+local function cloudAt(a: number)
+	if not clouds then return end
+	local k = math.clamp(a / CLOUD_OUT, 0, 1) -- progresso das camadas passando
+	local inn = math.clamp(a / CLOUD_IN, 0, 1)
+	local out = math.clamp((a - CLOUD_HOLD) / (CLOUD_OUT - CLOUD_HOLD), 0, 1)
+	local dense = (inn * inn * (3 - 2 * inn)) * (1 - out * out * (3 - 2 * out))
+	clouds.veil.BackgroundTransparency = 1 - dense * 0.92
+	for _, l in clouds.layers do
+		local p = math.clamp((k - l.delay) / (1 - 0.3), 0, 1) -- cada camada passa um pouco depois da outra
+		local grow = 0.8 + p * p * 3.5 -- vem crescendo: a câmera atravessa
+		l.img.Size = UDim2.fromScale(grow, grow)
+		l.img.Position = UDim2.fromScale(0.5 + (l.x - 0.5) * (1 + p * 2), 0.5 + (l.y - 0.5) * (1 + p * 2))
+		l.img.ImageTransparency = if p <= 0 or p >= 1 then 0.99 else 1 - math.sin(p * math.pi) * 0.95
+	end
+end
+
+local function fly(to: CFrame)
+	local from = camera.CFrame
+	local p0, p3 = from.Position, to.Position
+	local p1 = p0 + from.LookVector * 600 - Vector3.yAxis * (p0.Y - p3.Y) * 0.35 -- sai reto pra frente, descendo
+	local p2 = p3 - to.LookVector * 900 + Vector3.yAxis * 500 -- chega por trás e de cima do plot
+	local t0 = os.clock()
+	local done = Instance.new("BindableEvent")
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local a = math.min((os.clock() - t0) / FLIGHT_SECONDS, 1)
+		local t = a * a * (3 - 2 * a) -- suave no começo e no fim
+		local u = 1 - t
+		local pos = u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3
+		local ahead = 3 * u * u * (p1 - p0) + 6 * u * t * (p2 - p1) + 3 * t * t * (p3 - p2) -- direção da curva
+		local look = if ahead.Magnitude > 1 then CFrame.lookAt(pos, pos + ahead) else CFrame.new(pos)
+		-- começa EXATAMENTE no ângulo do menu e vira pra direção da curva aos poucos (sem tranco no 1º quadro);
+		-- no fim vira pra olhar o centro
+		local s = math.clamp(a / 0.3, 0, 1)
+		local rot = from.Rotation:Lerp(look.Rotation, s * s * (3 - 2 * s))
+		local blend = math.clamp((a - 0.6) / 0.4, 0, 1)
+		camera.CFrame = rot:Lerp(to.Rotation, blend * blend) + pos
+		cloudAt(a)
+		if a >= 1 then conn:Disconnect() done:Fire() end
+	end)
+	done.Event:Wait()
+	done:Destroy()
+end
+
+local function goChoose()
+	if busy then return end
+	busy = true
+	ReplicatedStorage.Remotes.MenuStage:FireServer("choose")
+	-- o menu sobe e sai da tela junto com o começo do voo (sumir de uma vez parecia uma piscada)
+	local out = TweenService:Create(home, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Position = homePos - UDim2.fromScale(0, 1) })
+	out.Completed:Connect(function() home.Visible = false end)
+	out:Play()
+	if sceneThread then task.cancel(sceneThread) sceneThread = nil end
+	local first = nextFree(0, 1)
+	local c = center.Position
+	fly(if first then plotView(first) else CFrame.lookAt(c + Vector3.new(0, 250, 400), c))
+	stopScene()
+	showChoosePlot()
+	busy = false
+end
+
+local function goHome()
+	if busy then return end
+	busy = true
+	ReplicatedStorage.Remotes.MenuStage:FireServer("home")
+	blackout(showHome)
+	busy = false
 end
 
 local function enterGame(character: Model)
 	clearChoose()
 	choose.Visible = false
 	GuiService.SelectedObject = nil -- seleção presa num menu escondido trava o personagem
-	stopOrbit()
 	gui.Enabled = false
-	blur.Enabled = false
+	if clouds then clouds.gui:Destroy() clouds = nil end -- a nuvem do voo só serve no menu
 	camera.CameraType = Enum.CameraType.Custom
 	camera.CameraSubject = character:WaitForChild("Humanoid")
 end
@@ -249,14 +385,15 @@ end
 function M.Start()
 	gui = player.PlayerGui:WaitForChild("MainMenu")
 	home, choose = gui.Home, gui.ChoosePlot
+	homePos = home.Position
 	hint = choose.Hint
-	blur = game:GetService("Lighting"):WaitForChild("MenuBlur")
 	menuCamera = workspace:WaitForChild("MenuCamera")
 	center = menuCamera:WaitForChild("Center")
 	workspace:WaitForChild("Plots")
 	ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ClaimPlot")
+	ReplicatedStorage.Remotes:WaitForChild("MenuStage")
 
-	home.Buttons.Play.Activated:Connect(showChoosePlot)
+	home.Buttons.Play.Activated:Connect(goChoose)
 	home.Buttons.Settings.Activated:Connect(function()
 		home.Visible = false
 		controllers.SettingsController.Open(function()
@@ -264,7 +401,7 @@ function M.Start()
 			selectFor(home.Buttons.Play)
 		end)
 	end)
-	choose.Back.Activated:Connect(showHome)
+	choose.Back.Activated:Connect(goHome)
 	choose.Right.Activated:Connect(function()
 		if current then showPlot(nextFree(current, -1)) end -- -1: visualmente vai pra direita
 	end)
@@ -326,15 +463,13 @@ function M.Start()
 		elseif input.KeyCode == Enum.KeyCode.DPadRight then
 			if current then showPlot(nextFree(current, -1)) end
 		elseif input.KeyCode == Enum.KeyCode.ButtonB then
-			showHome()
+			task.spawn(goHome)
 		end
 	end)
 
 	local logo = home:FindFirstChild("Logo")
 	if logo then require(game:GetService("ReplicatedFirst"):WaitForChild("LogoAnim"))(logo) end
 	gui.Enabled = true
-	blur.Enabled = true
-	showHome()
 	local screen = player.PlayerGui:WaitForChild("LoadingScreen")
 	runLoading({
 		{ 1, function() if not game:IsLoaded() then game.Loaded:Wait() end end },
@@ -351,21 +486,28 @@ function M.Start()
 			local n = 0
 			game:GetService("ContentProvider"):PreloadAsync(list, function() n += 1 report(n / #list) end)
 		end },
-		-- o que aparece atrás do menu: a câmera e as ilhas dos plots
-		{ 2, function(report)
-			need(workspace, { "MenuCamera" }, function() end)
-			local plots = {}
-			for i = 1, plotCount() do table.insert(plots, "Plot" .. i) end
-			for i, name in plots do
-				local plot = workspace.Plots:WaitForChild(name, 10)
-				if plot then need(plot, { "Base" }, function() end) end
-				report(i / #plots)
+		-- a cena do menu (só céu por enquanto; as ilhas só no PLAY)
+		{ 1, function(report) need(ReplicatedStorage, { "MenuScene" }, report) end },
+		-- aquece a parede de neblina atrás da tela de loading: a 1ª vez que ela aparece o Roblox desenha tudo
+		-- de uma vez (o "pop" do 1º PLAY). Olha pra baixo e pros lados um instante pra ela já estar pronta.
+		{ 1, function(report)
+			makeClouds()
+			local imgs = {}
+			for _, l in clouds.layers do table.insert(imgs, l.img) end
+			game:GetService("ContentProvider"):PreloadAsync(imgs) -- a 0,99 sozinha não garantiu (medido: 0/5)
+			local point = ReplicatedStorage.MenuScene.CameraPoint.CFrame
+			camera.CameraType = Enum.CameraType.Scriptable
+			for i = 1, 8 do
+				camera.CFrame = CFrame.new(point.Position) * CFrame.Angles(-0.5, i * math.pi / 4, 0)
+				task.wait(0.1)
+				report(i / 8)
 			end
 		end },
 	})
 	-- tempo mínimo da tela de loading (atributo MinSeconds no editor): a logo aparece um pouco
 	local elapsed = os.clock() - (screen:GetAttribute("StartedAt") or os.clock())
 	task.wait(math.max((screen:GetAttribute("MinSeconds") or 0) - elapsed, 0.3))
+	showHome()
 	fade(false) -- tira a tela de loading: o menu já está pronto atrás
 	if home.Visible and not GuiService.SelectedObject then selectFor(home.Buttons.Play) end
 end

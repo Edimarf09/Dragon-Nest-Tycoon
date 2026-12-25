@@ -12,8 +12,8 @@ local SLIDERS = { master = "Master", music = "Music", sfx = "SFX" } -- chave do 
 
 local NEXT_GRAPHICS = { auto = "low", low = "medium", medium = "high", high = "auto" }
 -- Alcance da visão (Lighting.FogEnd). O FogWallController põe a parede de neblina nessa distância.
-local VIEW_DISTANCE = { low = 400, medium = 900, high = 1300 }
-local MENU_VIEW = 3000 -- no menu: mostra o mapa inteiro
+local VIEW_DISTANCE = { low = 800, medium = 1800, high = 2600 } -- mapa 2× (Workspace.StreamingTargetRadius = 2600)
+local MENU_VIEW = 6000 -- no menu: mostra o mapa inteiro
 local FOG_START = 0.5 -- neblina começa na metade do alcance
 local Lighting = game:GetService("Lighting")
 local robloxSettings = UserSettings():GetService("UserGameSettings")
