@@ -102,6 +102,7 @@ function M.Init(_all)
 		if typeof(index) ~= "number" then return false, "invalid" end -- nunca confiar no client
 		-- só depois que o device terminou de carregar (e passou o anúncio, se houver)
 		if player.Presence ~= Enum.PlayerPresence.Connected then return false, "still loading" end
+		if not require(script.Parent.Parent.Data.PlayerData).IsLoaded(player) then return false, "still loading" end -- save ainda vindo
 		return M.Claim(player, index)
 	end
 	claim.Parent = remotes

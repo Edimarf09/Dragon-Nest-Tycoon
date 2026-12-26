@@ -1,6 +1,7 @@
 -- "E" nos espaços do PRÓPRIO plot + menu de construção. Só mostra e pede: o servidor (BuildService) decide.
 -- Visual no editor: StarterGui.BuildMenu (Panel: Title, List.ItemTemplate, Demolish, Close)
--- e o ProximityPrompt "Prompt" de cada placa em PlotTemplate.Slots (Altar1.., Breeding1..; atributo Kind).
+-- e o ProximityPrompt "Prompt" de cada placa em PlotTemplate.Slots (Altar1.., Breeding1..; atributo Kind),
+-- num Attachment da vaga, na frente da placa de madeira (Slot > PromptPoint > Prompt; Slot > Sign = só visual).
 -- O menu só lista as construções do tipo da placa. Em um ninho construído, lista os dragões do
 -- inventário que servem nele (mesmo elemento) pra colocar/trocar/tirar.
 local Players = game:GetService("Players")
@@ -147,6 +148,7 @@ open = function(slot: BasePart)
 			item:Destroy()
 		elseif item:IsA("GuiButton") and item ~= template then
 			item.Visible = built == nil and Buildings.list[item.Name].slot == kind
+				and (slot:GetAttribute("Only") == nil or slot:GetAttribute("Only") == item.Name) -- vaga fixa
 		end
 	end
 	local def = built and Buildings.list[built]
@@ -208,7 +210,7 @@ open = function(slot: BasePart)
 		end
 		if free == 0 and queue[1] == "" then dragonItem("No eggs", "", 0) end
 	end
-	panel.Demolish.Visible = built ~= nil
+	panel.Demolish.Visible = built ~= nil and slot:GetAttribute("Only") == nil -- vaga fixa (ilha) não demole
 	panel.Title.Text = if built then Buildings.list[built].name else "Build"
 	if built == "breedingNest" then breedMenu(slot) end
 	gui.Enabled = true
@@ -216,7 +218,7 @@ end
 
 -- texto do "E" conforme o estado da placa (atributos vindos do servidor)
 local function refresh(slot: BasePart, slots: Folder)
-	local prompt = slot:FindFirstChild("Prompt")
+	local prompt = slot:FindFirstChild("Prompt", true)
 	local kind = Buildings.kinds[slot:GetAttribute("Kind")]
 	if not prompt or not kind then return end
 	local unlockedCount = 0 -- liberadas DESTE tipo (grátis + compradas)
@@ -225,20 +227,31 @@ local function refresh(slot: BasePart, slots: Folder)
 	end
 	local nextCost = kind.costs[unlockedCount - kind.start + 1] -- preço sobe conforme já comprou
 	local built = slot:GetAttribute("Building")
+	local only = Buildings.list[slot:GetAttribute("Only")] -- vaga fixa: já sabe o que vai nela e quanto custa
+	local title = if only then only.name else "Dragon Nest"
+	local sign -- texto da placa de madeira (pode chegar depois no streaming: DescendantAdded chama de novo)
 	if slot:GetAttribute("Unlocked") then
 		prompt.Enabled = true
-		prompt.ObjectText = if built then Buildings.list[built].name else "Empty slot"
+		prompt.ObjectText = if built then Buildings.list[built].name elseif only then only.name else "Empty slot"
 		if built and Buildings.list[built].station == "nest" and not slot:GetAttribute("DragonUid") then
 			prompt.ObjectText ..= " (no dragon)"
 		end
-		prompt.ActionText = if built then "Manage" else "Build"
+		prompt.ActionText = if built then "Manage" elseif only then "Build (" .. Format(only.cost) .. " gold)" else "Build"
+		prompt.HoldDuration = if only and not built then 1 else 0 -- vaga fixa: segura o E e já compra (sem tela)
+		sign = if built then Buildings.list[built].name elseif only then title .. "\n" .. Format(only.cost) .. " gold" else title
 	elseif nextCost then
 		prompt.Enabled = true -- qualquer placa bloqueada pode ser liberada
 		prompt.ObjectText = "Locked slot"
 		prompt.ActionText = "Unlock (" .. Format(nextCost) .. " gold)"
+		prompt.HoldDuration = 0
+		sign = title .. "\nUnlock: " .. Format(nextCost) .. " gold"
 	else
 		prompt.Enabled = false
+		sign = title
 	end
+	local board = slot:FindFirstChild("Sign", true) -- direto na vaga (ilha intermediária) ou no monte de pedras (Decor)
+	local label = board and board:FindFirstChild("TextLabel", true)
+	if label then label.Text = sign end
 end
 
 local function bindPlot(plotIndex: number)
@@ -253,8 +266,13 @@ local function bindPlot(plotIndex: number)
 		slot:GetAttributeChangedSignal("Unlocked"):Connect(refreshAll)
 		slot:GetAttributeChangedSignal("Building"):Connect(refreshAll)
 		slot:GetAttributeChangedSignal("DragonUid"):Connect(refreshAll)
-		slot:WaitForChild("Prompt").Triggered:Connect(function()
-			if slot:GetAttribute("Unlocked") then
+		slot.DescendantAdded:Connect(function(d) if d:IsA("TextLabel") then refresh(slot, slots) end end) -- placa chegou
+		local prompt = slot:FindFirstChild("Prompt", true) or slot:WaitForChild("Prompt")
+		prompt.Triggered:Connect(function()
+			local only = slot:GetAttribute("Only")
+			if slot:GetAttribute("Unlocked") and only and not slot:GetAttribute("Building") then
+				request("build", slot.Name, only) -- vaga fixa: o nome e o preço já estão na placa
+			elseif slot:GetAttribute("Unlocked") then
 				open(slot)
 			else
 				request("unlock", slot.Name)

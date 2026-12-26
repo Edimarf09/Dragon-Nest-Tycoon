@@ -15,8 +15,10 @@ local M = {
 	},
 
 	list = {
-		incubator = { name = "Incubator", slot = "breeding", cost = 300, xp = 50, order = 100, station = "incubator" },
-		breedingNest = { name = "Soul Bond Nest", slot = "breeding", cost = 1000, xp = 150, order = 101, station = "breeder" }, -- BreedService
+		incubator = { name = "Incubator", slot = "breeding", cost = 300, xp = 50, order = 100, station = "incubator",
+			island = "LotusIsland" }, -- vira a ilha de lótus na ponta da ilha intermediária (Slot:place)
+		breedingNest = { name = "Soul Bond Nest", slot = "breeding", cost = 1000, xp = 150, order = 101, station = "breeder",
+			island = "SoulBondIsland" }, -- BreedService; vira a ilha de breeding nas pontas laterais (Slot:place)
 	},
 }
 

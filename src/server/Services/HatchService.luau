@@ -18,18 +18,11 @@ local Species = require(Shared.Species)
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 local Premium = require(ReplicatedStorage.Shared.Data.Premium)
 
-local M = {}
-local BuildService, InventoryService, PlotService, PremiumService, QuestService, Analytics
-local notify -- RemoteEvent Notify(texto): aviso no topo da tela (HudController)
+local Luck = require(Shared.Luck)
 
--- espécies que cada raridade de ovo pode virar (Eggs.hatchable)
-local hatchable = {}
-for id, sp in Species do
-	if Eggs.hatchable(sp) then
-		hatchable[sp.rarity] = hatchable[sp.rarity] or {}
-		table.insert(hatchable[sp.rarity], id)
-	end
-end
+local M = {}
+local BuildService, InventoryService, PlotService, PremiumService, QuestService, Analytics, LuckService
+local notify -- RemoteEvent Notify(texto): aviso no topo da tela (HudController)
 
 -- nível do upgrade = comprado (save) + passes de Robux (PremiumService)
 local function upgrade(player, id): number
@@ -62,36 +55,41 @@ local function weighted(weights): string
 end
 
 -- espécie do ovo: os tipos do boss da vez (workspace.BossElements = "fire,ghost") pesam mais
-function M.RollSpecies(tier: string): string
-	local boss = string.split(workspace:GetAttribute("BossElements") or "", ",")
+function M.RollSpecies(tier: string, luck: number?, only: { string }?): string
 	local weights = {}
-	for _, id in hatchable[tier] do
-		weights[id] = Eggs.weight(Species[id], boss)
-	end
-	return weighted(weights)
+	for _, e in Eggs.odds(tier, string.split(workspace:GetAttribute("BossElements") or "", ","), luck, only) do weights[e[1]] = e[2] end
+	return weighted(weights) -- pirâmide da raridade + espécie (mesma lista que a loja mostra)
 end
 
 -- qualidade + shiny ao chocar. parentShiny: ovo de cruzamento com pai/mãe shiny (chance maior, nunca garantido)
 -- boosted: ovo de elemento (Robux), chances de Eggs.boosted
-function M.RollTraits(parentShiny: boolean, boosted: boolean?)
-	local r, quality = math.random(), "normal"
-	for _, q in Eggs.quality do
-		r -= if boosted then Eggs.boosted.quality[q.id] else q.chance
+-- player: sortes de estrelas e de shiny (LuckService): estrelas acima de ★ × sorte (renormaliza), shiny × sorte
+function M.RollTraits(parentShiny: boolean, boosted: boolean?, player: Player?)
+	local starLuck = if player then LuckService.Get(player, "stars") else 1
+	local weights, total = {}, 0
+	for i, q in Eggs.quality do
+		weights[i] = (if boosted then Eggs.boosted.quality[q.id] else q.chance) * (if i > 1 then starLuck else 1)
+		total += weights[i]
+	end
+	local r, quality = math.random() * total, "normal"
+	for i, q in Eggs.quality do
+		r -= weights[i]
 		if r <= 0 then quality = q.id break end
 	end
 	local chance = if boosted then Eggs.boosted.shinyChance elseif parentShiny then Eggs.shinyParentChance else Eggs.shinyChance
+	chance *= if player then LuckService.Get(player, "shiny") else 1
 	return { quality = quality, shiny = math.random() < chance or nil }
 end
 
 -- ovo de cruzamento: qualidade pela tabela das estrelas dos pais (Breeding.quality), shiny com chance de pai shiny
-function M.RollBredTraits(stars: { number }, parentShiny: boolean?)
+function M.RollBredTraits(stars: { number }, parentShiny: boolean?, player: Player?)
 	local odds = require(Shared.Breeding).qualityOdds(stars[1], stars[2])
 	local r, quality = math.random() * 100, "normal"
 	for i, q in Eggs.quality do
 		r -= odds[i]
 		if r <= 0 then quality = q.id break end
 	end
-	return { quality = quality, shiny = M.RollTraits(parentShiny == true).shiny }
+	return { quality = quality, shiny = M.RollTraits(parentShiny == true, nil, player).shiny }
 end
 
 -- extra (ovo de elemento): { species, quality? (fixa, sem sorteio) ou boosted = true }
@@ -107,8 +105,8 @@ end
 -- matou um bicho: talvez caia um ovo (Shared.Data.Eggs.drops)
 function M.RollDrop(player: Player, mobKind: string)
 	local drop = Eggs.drops[mobKind]
-	if drop and PlayerData.IsLoaded(player) and math.random() < drop.chance then
-		local tier = weighted(drop.tiers)
+	if drop and PlayerData.IsLoaded(player) and math.random() < drop.chance * LuckService.Get(player, "eggDrop") then
+		local tier = weighted(Luck.push(drop.tiers, "common", LuckService.Get(player, "dropRarity")))
 		M.AddEgg(player, tier, mobKind)
 		notify:FireClient(player, "You found a " .. Eggs.tiers[tier].name .. "!")
 	end
@@ -121,10 +119,42 @@ function M.BossDrops(damageBy: { [Player]: number })
 	for player, d in damageBy do
 		if not (player.Parent and PlayerData.IsLoaded(player)) then continue end
 		local tier = weighted(Eggs.bossWeights(d / math.max(total, 1)))
-		M.AddEgg(player, tier, "worldBoss")
+		-- elemento do boss garantido (decisão 2026-12-26): o ovo guarda os elementos, choca só espécie com A, B ou A+B
+		local elements = string.split(workspace:GetAttribute("BossElements") or "", ",")
+		M.AddEgg(player, tier, "worldBoss", if elements[1] ~= "" then { elements = elements } else nil)
 		PlayerData.Increment(player, "stats.bossKills", 1)
 		QuestService.Track(player, "bossKills", 1)
 		notify:FireClient(player, "World Boss reward: " .. Eggs.tiers[tier].name .. "!")
+	end
+end
+
+-- ilha de lótus: ovos chocando à mostra. 1º na flor (pasta Egg: o LotusController gruda no osso e balança),
+-- os próximos nas vitórias-régias Root.Pad1–3 (metade do tamanho, fora da pasta Egg). Molde: ServerStorage.WhiteEggs.LotusEggWhite
+-- (pivô no fundo), pintado com a cor da raridade. Só refaz quando a lista muda (atributo EggKey).
+local PAD_SCALE = 0.5
+local function showEggs(model: Model, tiers: { string })
+	local key = table.concat(tiers, ",")
+	if model:GetAttribute("EggKey") == key then return end
+	model:SetAttribute("EggKey", key)
+	model.Egg:ClearAllChildren()
+	local pads = model:FindFirstChild("PadEggs") or Instance.new("Folder")
+	pads.Name = "PadEggs"
+	pads:ClearAllChildren()
+	pads.Parent = model
+	for i, tier in tiers do
+		local egg = game:GetService("ServerStorage").WhiteEggs.LotusEggWhite:Clone() -- branco: a cor da raridade pinta certo
+		egg.Color = Eggs.tiers[tier].color
+		if i == 1 then
+			egg:PivotTo(model:GetPivot().Rotation + model.Root.EggPoint.WorldPosition) -- o client já gruda na flor
+			egg.Parent = model.Egg
+		else
+			local pad = model.Root:FindFirstChild("Pad" .. (i - 1))
+			if not pad then break end
+			egg.Size *= PAD_SCALE
+			egg.PivotOffset = CFrame.new(egg.PivotOffset.Position * PAD_SCALE)
+			egg:PivotTo(pad.WorldCFrame)
+			egg.Parent = pads
+		end
 	end
 end
 
@@ -143,6 +173,15 @@ local function publish(player: Player, slotName: string)
 		local egg = PlayerData.Get(player, "eggs." .. queue[i])
 		local l = egg.startedAt and egg.startedAt + hatchTime(egg) - egg.progress - os.time()
 		if l and l < left then soonest, left = egg, l end
+	end
+	model:SetAttribute("Working", soonest ~= nil) -- ilha de lótus: animação "chocando" (LotusController)
+	if model:HasTag("LotusIsland") then
+		local tiers = {}
+		for i = 1, math.min(slots(player), #queue) do
+			local egg = PlayerData.Get(player, "eggs." .. queue[i])
+			if egg.startedAt then table.insert(tiers, egg.tier) end
+		end
+		showEggs(model, tiers)
 	end
 	if soonest then
 		model:SetAttribute("CycleStart", workspace:GetServerTimeNow() - (hatchTime(soonest) - left))
@@ -248,10 +287,10 @@ local function step(player: Player)
 			end
 			if not best then break end
 			local egg = PlayerData.Get(player, "eggs." .. inc.queue[best])
-			local species = egg.species or M.RollSpecies(egg.tier)
+			local species = egg.species or M.RollSpecies(egg.tier, LuckService.Get(player, "hatchRarity"), egg.elements)
 			local traits = if egg.quality then { quality = egg.quality }
-				elseif egg.parentStars then M.RollBredTraits(egg.parentStars, egg.parentShiny)
-				else M.RollTraits(false, egg.boosted)
+				elseif egg.parentStars then M.RollBredTraits(egg.parentStars, egg.parentShiny, player)
+				else M.RollTraits(false, egg.boosted, player)
 			InventoryService.AddDragon(player, species, traits)
 			Analytics.Mark(player, "hatch")
 			QuestService.Track(player, "hatches", 1)
@@ -281,6 +320,7 @@ function M.Init(all)
 	PremiumService = all.PremiumService
 	QuestService = all.QuestService
 	Analytics = all.Analytics
+	LuckService = all.LuckService
 
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
 	remotes.Name = "Remotes"

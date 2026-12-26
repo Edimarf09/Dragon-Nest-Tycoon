@@ -15,7 +15,7 @@ local Species = require(Shared.Species)
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 
 local M = {}
-local BuildService, EconomyService, HatchService, PlotService, Analytics
+local BuildService, EconomyService, HatchService, PlotService, Analytics, LuckService
 local notify
 
 -- o dragão está cruzando? (BuildService não deixa pôr num ninho)
@@ -28,7 +28,28 @@ end
 
 -- sorte: upgrade de ouro (+10% no máx.) × item Lucky Breed
 local function luck(player, lucky: boolean?): number
-	return (1 + EconomyService.UpgradeBonus(player, "breedLuck")) * (if lucky then Breeding.luckyBreed else 1)
+	return LuckService.Get(player, "breed") * (if lucky then Breeding.luckyBreed else 1) -- upgrade + passe + poção + servidor
+end
+
+-- ilha de breeding: Working (animação), espécies dos 2 pais nos ninhos (o client desenha o dragão em
+-- Root.DragonPointL/R: BreedDragonsController) e o ovo no cesto (pasta Egg), da cor da raridade mais alta dos pais
+-- (o filhote só é sorteado no fim). Ovo: ServerStorage.WhiteEggs.SoulBondEggWhite, pivô no fundo.
+local function showCouple(player, model: Model, b)
+	local da = b and PlayerData.Get(player, "dragons." .. b.a)
+	local db = b and PlayerData.Get(player, "dragons." .. b.b)
+	model:SetAttribute("Working", b ~= nil)
+	model:SetAttribute("DragonL", da and da.species)
+	model:SetAttribute("DragonR", db and db.species)
+	local tier = da and db and Breeding.topRarity(da.species, db.species)
+	if model:GetAttribute("EggTier") == tier then return end
+	model:SetAttribute("EggTier", tier)
+	model.Egg:ClearAllChildren()
+	if tier then
+		local egg = game:GetService("ServerStorage").WhiteEggs.SoulBondEggWhite:Clone()
+		egg.Color = require(Shared.Eggs).tiers[tier].color
+		egg:PivotTo(model:GetPivot().Rotation + model.Root.EggPoint.WorldPosition)
+		egg.Parent = model.Egg
+	end
 end
 
 -- espelha na placa (quem está ocupado) e na barra do modelo
@@ -44,6 +65,7 @@ local function publish(player, slotName)
 	if model then
 		model:SetAttribute("CycleStart", b and b.startedAt)
 		model:SetAttribute("CycleTime", b and b.duration)
+		if model:HasTag("SoulBondIsland") then showCouple(player, model, b) end
 	end
 end
 
@@ -156,6 +178,7 @@ end
 function M.Init(all)
 	BuildService = all.BuildService
 	EconomyService = all.EconomyService
+	LuckService = all.LuckService
 	HatchService = all.HatchService
 	PlotService = all.PlotService
 	Analytics = all.Analytics

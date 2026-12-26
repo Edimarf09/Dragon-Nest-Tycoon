@@ -8,6 +8,8 @@
 --      CHOOSE pega o plot e nasce no checkpoint. BACK volta pra cena (e as ilhas saem do streaming).
 -- Visual no editor: StarterGui.MainMenu, ReplicatedStorage.MenuScene,
 -- Workspace.MenuCamera (Model Persistent: Center, SkyFocus + atributos ChooseDistance/ChooseHeight).
+-- Studio: pula loading + menu e nasce direto no plot 1 (atributo StudioQuickPlay = false no Workspace volta o fluxo
+-- completo). No jogo publicado nunca roda.
 -- Controle: o analógico navega entre os botões (Play/Settings, Choose/Back); na escolha do plot o
 -- D-pad ←/→ são as setas e o B volta.
 local Players = game:GetService("Players")
@@ -31,6 +33,7 @@ local busy = false
 local current -- índice do plot sendo mostrado
 local highlight
 local plotConns = {}
+local quickPlay
 
 -- Tela preta (ReplicatedFirst.LoadingScreen, posta no PlayerGui pelo script Loading).
 -- Cortina preta (LoadingScreen.Curtain) por cima de tudo. Só ela anima; o loading (Fade: fundo + logo + barra)
@@ -367,6 +370,25 @@ local function tryClaim()
 	end
 end
 
+-- Studio: pega o plot 1 assim que o servidor deixar (espera o Presence) e entra direto, sem tela nenhuma
+function quickPlay(): boolean
+	for _ = 1, 120 do -- até 30 s (save do DataStore pode demorar)
+		local ok, err = ReplicatedStorage.Remotes.ClaimPlot:InvokeServer(1)
+		if ok then
+			local character = player.Character or player.CharacterAdded:Wait()
+			enterGame(character)
+			local screen = player.PlayerGui:FindFirstChild("LoadingScreen")
+			if screen then screen:Destroy() end
+			return true
+		elseif err ~= "still loading" then
+			warn("[StudioQuickPlay] plot 1 não deu (" .. tostring(err) .. "): menu normal")
+			return false
+		end
+		task.wait(0.25)
+	end
+	return false
+end
+
 function M.Init(all)
 	controllers = all
 	-- O StarterGui só é copiado pro PlayerGui quando o personagem nasce, e aqui ele só nasce
@@ -392,6 +414,7 @@ function M.Start()
 	workspace:WaitForChild("Plots")
 	ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ClaimPlot")
 	ReplicatedStorage.Remotes:WaitForChild("MenuStage")
+	if RunService:IsStudio() and workspace:GetAttribute("StudioQuickPlay") ~= false and quickPlay() then return end
 
 	home.Buttons.Play.Activated:Connect(goChoose)
 	home.Buttons.Settings.Activated:Connect(function()

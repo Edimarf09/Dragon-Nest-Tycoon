@@ -27,6 +27,13 @@ local Premium = {
 		altarPlus4 = { name = "+4 troops on the altar", robux = 399, id = 0, order = 10, grants = { altarCap = 4 } },
 		altarBundle123 = { name = "+6 troops (1+2+3 bundle)", robux = 499, id = 0, order = 11, includes = { "altarPlus1", "altarPlus2", "altarPlus3" } },
 		altarBundleAll = { name = "+10 troops (full bundle)", robux = 799, id = 0, order = 12, includes = { "altarPlus1", "altarPlus2", "altarPlus3", "altarPlus4" } },
+		-- sortes permanentes (+50% cada; Shared.Data.Luck). Poder = P2W → caro
+		luckEggDrop = { name = "Egg drop luck +50% forever", robux = 599, id = 0, order = 13, grants = { luck_eggDrop = 0.5 } },
+		luckDropRarity = { name = "Drop rarity luck +50% forever", robux = 599, id = 0, order = 13.1, grants = { luck_dropRarity = 0.5 } },
+		luckHatchRarity = { name = "Hatch luck +50% forever", robux = 799, id = 0, order = 13.2, grants = { luck_hatchRarity = 0.5 } },
+		luckStars = { name = "Star luck +50% forever", robux = 599, id = 0, order = 13.3, grants = { luck_stars = 0.5 } },
+		luckShiny = { name = "Shiny luck +50% forever", robux = 999, id = 0, order = 13.4, grants = { luck_shiny = 0.5 } },
+		luckBreed = { name = "Soul Bond luck +50% forever", robux = 799, id = 0, order = 13.5, grants = { luck_breed = 0.5 } },
 	},
 	-- developer products (compra repetida; ProcessReceipt com PurchaseId salvo = nunca entrega 2x)
 	products = {
@@ -61,9 +68,18 @@ local Premium = {
 		breedLuckyBundle = { name = "Bond now + Lucky", robux = 129, id = 0, order = 25.7, items = { "breedNow", "luckyBreed" }, randomItem = true },
 		-- Premium do Passe da temporada (sem order = não aparece na loja; compra pela tela do Passe).
 		-- Temporada nova = produto novo (Season.productKey); o antigo sai de venda no Creator Hub.
+		-- sorte do servidor: TODO MUNDO do servidor ganha +50% em todas as sortes por 30 min (compras somam o tempo)
+		serverLuck = { name = "Server luck · 30 min (everyone!)", robux = 299, id = 0, order = 26, serverLuck = true },
 		seasonPass1 = { name = "Premium Pass · Season 1", robux = 449, id = 0, seasonPass = true },
 	},
 }
+
+-- poções de sorte: +100% numa sorte por 30 min (inventário, aba Boosts; só corre online). P2W → caro
+for i, kind in { "eggDrop", "dropRarity", "hatchRarity", "stars", "shiny", "breed" } do
+	local names = { eggDrop = "Egg drop", dropRarity = "Drop rarity", hatchRarity = "Hatch", stars = "Star", shiny = "Shiny", breed = "Soul Bond" }
+	Premium.products["luckPotion_" .. kind] = { name = names[kind] .. " luck x2 · 30 min", robux = if kind == "shiny" then 199 else 149,
+		id = 0, order = 60 + i, boost = { ["luck_" .. kind] = 1800 } }
+end
 
 -- boosts x2 por tempo (o "D" da fórmula): vão pro inventário (aba Boosts); usar soma o tempo
 -- (só corre com o jogador online). boost = { gold = s, xp = s }. Pacote ouro+XP ≈ 75% da soma.
@@ -237,7 +253,11 @@ local DESC = { -- [chave] = descrição (janela de confirmação)
 for key, def in Premium.passes do def.image, def.desc = ICONS[key], DESC[key] end
 for key, def in Premium.products do
 	def.image, def.desc = ICONS[key], DESC[key]
-	if def.boost then
+	if def.boost and not (def.boost.gold or def.boost.xp) then -- poção de sorte
+		local _, secs = next(def.boost)
+		def.desc = "Goes to your inventory. When used, doubles your " .. def.name:match("^(.-) x2") .. " for " .. secs // 60
+			.. " minutes of play time (only counts while online). Using more adds time."
+	elseif def.boost then
 		local secs = def.boost.gold or def.boost.xp
 		def.desc = "Goes to your inventory. When used, doubles your " .. (if def.boost.gold and def.boost.xp then "gold and XP"
 			elseif def.boost.gold then "gold" else "XP") .. " for " .. secs // 60 .. " minutes of play time (only counts while online). Using more adds time."

@@ -13,7 +13,7 @@ local Premium = require(ReplicatedStorage.Shared.Data.Premium)
 local PlayerData = require(script.Parent.Parent.Data.PlayerData)
 
 local M = {}
-local HatchService, EconomyService, SeasonService, DataService
+local HatchService, EconomyService, SeasonService, DataService, LuckService
 local owned = {} -- [Player] = { [passKey] = true }
 local restricted = {} -- [Player] = true: país que bloqueia item aleatório pago
 
@@ -62,6 +62,8 @@ local function grant(player: Player, key: string): boolean
 	local def = Premium.products[key]
 	if def.seasonPass then
 		return SeasonService.GrantPremium(player, key) -- temporada acabou/errada = não entrega
+	elseif def.serverLuck then
+		LuckService.AddServerLuck()
 	elseif def.goldMinutes then
 		EconomyService.AddGold(player, EconomyService.PackGold(player, def.goldMinutes), "IAP")
 	elseif def.egg then
@@ -121,6 +123,7 @@ end
 function M.Init(all)
 	HatchService = all.HatchService
 	EconomyService = all.EconomyService
+	LuckService = all.LuckService
 	SeasonService = all.SeasonService
 	DataService = all.DataService
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")

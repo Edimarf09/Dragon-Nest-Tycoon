@@ -38,7 +38,9 @@ end
 -- Agrupa as espécies com a mesma chance: "Fire, Grass 22.2% · Water, Air... 11.1%"
 function M.OddsText(tier: string): string
 	local groups, order = {}, {}
-	for _, e in Eggs.odds(tier, string.split(workspace:GetAttribute("BossElements") or "", ",")) do
+	-- com a sorte de chocar do jogador (atributo Luck_hatchRarity, LuckService): o que aparece é o que vale
+	local luck = game:GetService("Players").LocalPlayer:GetAttribute("Luck_hatchRarity")
+	for _, e in Eggs.odds(tier, string.split(workspace:GetAttribute("BossElements") or "", ","), luck) do
 		local pct = string.format("%.1f%%", e[2])
 		if not groups[pct] then groups[pct] = {} table.insert(order, pct) end
 		table.insert(groups[pct], (Species[e[1]].name:gsub(" Dragon", "")))

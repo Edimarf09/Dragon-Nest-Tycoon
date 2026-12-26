@@ -36,4 +36,11 @@ return {
 	incubatorQueue = up("economy", 4, "Incubator queue", 1, 5, 2000, 4), -- +1 na fila (passe dá +10)
 	breedSpeed = up("economy", 5, "Faster Soul Bond", 0.01, 50, 300, 1.4), -- −1% do tempo (até −50%)
 	breedLuck = up("economy", 6, "Soul Bond luck", 0.002, 50, 500, 1.4), -- +0,2% das chances especiais (até +10%)
+
+	-- sortes (Shared.Data.Luck; cofre "Sistema de sorte"): +1% por nível, até +50% (grátis e lento)
+	eggDropLuck = up("economy", 7, "Egg drop luck", 0.01, 50, 400, 1.4), -- bicho dropar ovo
+	dropRarityLuck = up("economy", 8, "Drop rarity luck", 0.01, 50, 600, 1.4), -- raridade do ovo dropado
+	hatchRarityLuck = up("economy", 9, "Hatch luck", 0.01, 50, 600, 1.4), -- pirâmide do ovo ao chocar
+	starLuck = up("economy", 10, "Star luck", 0.01, 50, 500, 1.4), -- estrelas ao chocar
+	shinyLuck = up("economy", 11, "Shiny luck", 0.01, 50, 1000, 1.45), -- shiny ao chocar
 }

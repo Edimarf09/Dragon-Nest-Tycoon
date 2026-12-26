@@ -77,13 +77,14 @@ function actions.build(player, slot, id)
 	PlayerData.Set(player, "builtOnce." .. id, true)
 	EconomyService.Earn(player, "xp", if first then def.xp else def.xp * Buildings.repeatXp)
 	QuestService.Track(player, "builds", 1)
-	slot:place(id)
+	slot:place(id, true)
 	return true
 end
 
 function actions.demolish(player, slot)
 	local b = PlayerData.Get(player, "buildings." .. slot.name)
 	if not b then return false, "nothing to demolish" end
+	if slot.part:GetAttribute("Only") then return false, "can't demolish" end -- vaga fixa (ilha): não desfaz
 	if PlayerData.Get(player, "breeding." .. slot.name) then return false, "Soul Bond in progress" end
 	if slot.kind == "altar" then -- o último ninho fica: sem tropa = sem ouro pra construir outro (travaria o jogo)
 		local nests = 0

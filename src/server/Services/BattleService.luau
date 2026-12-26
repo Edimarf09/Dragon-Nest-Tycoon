@@ -31,6 +31,7 @@ local PathfindingService = game:GetService("PathfindingService")
 local TICK = 0.1
 local TROOP_SPEED = 40 -- studs/s
 local TROOP_WALK = 4.66 -- saindo da base: andando no chão (casa com o Walk do Blender no tamanho 0.024)
+local TROOP_RUN = 14.4 -- no chão atrás do alvo: correndo (casa com o Run do grafo, RUN = 14.4)
 local TROOP_RANGE = 20 -- distância de ataque (dragão tem ~27 studs)
 local RING = 16 -- tropas atacam em volta do alvo, cada uma numa vaga a esta distância (não empilham)
 local SLOTS = 6
@@ -431,7 +432,7 @@ local function flyPath(from: Vector3, to: Vector3): { Vector3 }
 	return pts
 end
 
-local function goTo(troop, goal: Vector3, speed: number, ground: boolean): boolean
+local function goTo(troop, goal: Vector3, speed: number, ground: boolean, straight: boolean?): boolean
 	if troop.goal and (troop.goal - goal).Magnitude < 4 then return troop.arrived end
 	troop.goal, troop.arrived = goal, false
 	if not ground then
@@ -440,6 +441,7 @@ local function goTo(troop, goal: Vector3, speed: number, ground: boolean): boole
 		return false
 	end
 	order(troop, { troop.position, goal }, speed)
+	if straight then return false end -- caminho fixo e livre (saída altar → sacada): sem pathfinding, que zigue-zagueia
 	task.spawn(function()
 		local path = PathfindingService:CreatePath(agent)
 		local from = troop.position
@@ -491,6 +493,11 @@ local function goalOf(troop, target, air: boolean): Vector3
 		local a = slot * (2 * math.pi / SLOTS)
 		return target.position + Vector3.new(math.cos(a), 0, math.sin(a)) * RING + lift
 	end
+	-- dragão mirou: o slime percebe e para de passear (andando, a vaga mudava todo passo e o dragão recomeçava a
+	-- rota/aceleração sem parar: "vou ou não vou"). Volta a passear 2 s depois que ninguém mais mira nele.
+	local now = workspace:GetServerTimeNow()
+	if not target.targetedUntil or now > target.targetedUntil then order(target, { target.position }, 0) end
+	target.targetedUntil = now + 2
 	local c = troop.goalCache
 	if c and c.target == target and c.slot == slot and (c.from - target.position).Magnitude < 1 then return c.goal + lift end
 	local goal = target.position -- nenhuma vaga cabe: encosta no alvo
@@ -520,7 +527,7 @@ local function inRange(troop, target) return ((target.position - troop.position)
 
 local TREE = {
 	{ name = "leave", when = function(t) return t.waypoint ~= nil end, run = function(t, _, dt)
-		if goTo(t, t.waypoint, TROOP_WALK, true) then t.waypoint, t.goal = nil, nil end
+		if goTo(t, t.waypoint, TROOP_WALK, true, true) then t.waypoint, t.goal = nil, nil end
 	end },
 	{ name = "idle", when = function(_, target) return target == nil end, run = function() end },
 	-- alvo na mesma ilha do plot e a tropa também → vai andando pelo chão
@@ -528,7 +535,7 @@ local TREE = {
 		children = {
 			{ name = "attack", when = function(t, target) return inRange(t, target) and t.arrived end,
 				run = function(t, target, dt) strike(t, target, dt) end },
-			{ name = "chase", run = function(t, target) goTo(t, goalOf(t, target, false), TROOP_WALK, true) end },
+			{ name = "chase", run = function(t, target) goTo(t, goalOf(t, target, false), TROOP_RUN, true) end },
 		} },
 	-- alvo em outra ilha → voa
 	{ name = "air", children = {
@@ -589,7 +596,7 @@ local function step(dt: number)
 			local now = workspace:GetServerTimeNow()
 			local pos, done = Route.at(mob.route, now)
 			mob.position = pos
-			if done and not (mob.aggro and alive(mob.aggro)) then
+			if done and not (mob.aggro and alive(mob.aggro)) and not (mob.targetedUntil and now < mob.targetedUntil) then
 				mob.idleUntil = mob.idleUntil or now + math.random(SLIME_IDLE[1] * 10, SLIME_IDLE[2] * 10) / 10
 				if now >= mob.idleUntil then
 					mob.idleUntil = nil

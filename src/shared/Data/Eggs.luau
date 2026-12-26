@@ -14,8 +14,8 @@ local Eggs = {
 
 	-- drop por tipo de bicho (Shared.Data.Mobs): chance de cair 1 ovo e o peso de cada raridade
 	drops = {
-		plotMob = { chance = 0.005, tiers = { common = 1 } }, -- sacada: farm infinito, chance menor
-		looseMob = { chance = 0.01, tiers = { common = 1 } }, -- mini ilhas
+		plotMob = { chance = 0.015, tiers = { common = 0.85, uncommon = 0.15 } }, -- sacada: recompensa logo no início (usuário 2026-12-25)
+		looseMob = { chance = 0.025, tiers = { common = 0.70, uncommon = 0.30 } }, -- mini ilhas: acima da sacada (escada de lugares)
 		miniBoss = { chance = 0.10, tiers = { uncommon = 0.80, rare = 0.17, epic = 0.03 } }, -- nunca comum
 		strongMob = { chance = 0.04, tiers = { uncommon = 0.65, rare = 0.30, epic = 0.05 } }, -- anel
 	},
@@ -49,20 +49,66 @@ local Eggs = {
 	shinyParentChance = 0.01,
 	shinyPower = 2,
 
+	-- pirâmide (decisão do usuário 2026-12-26, estilo TFT): o ovo dá a própria raridade quase sempre, às vezes vizinhas.
+	-- pyramid[ovo][raridade do dragão] = chance. Cada espécie pertence a UMA raridade (Species.rarity); a raridade sorteada
+	-- escolhe entre as espécies dela. Raridade sem espécie que sai de ovo: a chance dela some (o resto é renormalizado).
+	pyramid = {
+		common = { common = 0.80, uncommon = 0.18, rare = 0.02 },
+		uncommon = { common = 0.10, uncommon = 0.80, rare = 0.09, epic = 0.01 },
+		rare = { common = 0.05, uncommon = 0.10, rare = 0.80, epic = 0.04, legendary = 0.01 },
+		epic = { common = 0.03, uncommon = 0.05, rare = 0.10, epic = 0.80, legendary = 0.02 },
+		legendary = { common = 0.01, uncommon = 0.02, rare = 0.04, epic = 0.10, legendary = 0.80, mythic = 0.03 },
+		mythic = { rare = 0.01, epic = 0.04, legendary = 0.15, mythic = 0.80 },
+	},
+
 	-- incubadora: ovos esperando na fila (fora os que chocam). Upgrade de ouro +5, passe +10
 	queueBase = 5,
 }
 
--- chances de cada espécie num ovo dessa raridade, com os tipos do boss da vez pesando cycleWeight.
--- Mesma conta do HatchService.RollSpecies. Retorna { {species, %}, ... } do mais provável pro menos.
-function Eggs.odds(tier: string, bossElements: { string }): { { any } }
+-- chances de cada espécie num ovo dessa raridade: pirâmide (Eggs.pyramid) × peso dentro da raridade (tipos do boss da
+-- vez pesam cycleWeight). O HatchService.RollSpecies sorteia com ESTA lista: o que a loja mostra é o que vale.
+-- luck = sorte de chocar (Shared.Data.Luck.push: raridades acima do ovo crescem).
+-- only = elementos garantidos (ovo do boss mundial): só espécies com algum deles; se a raridade sorteada não tiver
+-- nenhuma, a chance dela vai pra raridade mais perto que tenha.
+-- Retorna { {species, %}, ... } do mais provável pro menos.
+local ORDER = { "common", "uncommon", "rare", "epic", "legendary", "mythic" }
+function Eggs.odds(tier: string, bossElements: { string }, luck: number?, only: { string }?): { { any } }
 	local Species = require(script.Parent.Species)
-	local list, total = {}, 0
+	local function allowed(sp)
+		if not only then return true end
+		for _, e in sp.elements do if table.find(only, e) then return true end end
+		return false
+	end
+	local byRarity, sums = {}, {}
 	for id, sp in Species do
-		if sp.rarity == tier and Eggs.hatchable(sp) then
+		if Eggs.hatchable(sp) and allowed(sp) then
 			local w = Eggs.weight(sp, bossElements)
-			table.insert(list, { id, w })
-			total += w
+			byRarity[sp.rarity] = byRarity[sp.rarity] or {}
+			table.insert(byRarity[sp.rarity], { id, w })
+			sums[sp.rarity] = (sums[sp.rarity] or 0) + w
+		end
+	end
+	local pyramid = Eggs.pyramid[tier] or { [tier] = 1 }
+	if luck and luck > 1 then pyramid = require(script.Parent.Luck).push(pyramid, tier, luck) end
+	if only then -- raridade sem espécie do elemento: passa a chance pra mais perto que tenha (empate: a de baixo)
+		local moved = {}
+		for rarity, chance in pyramid do
+			local i, to = table.find(ORDER, rarity), nil
+			for d = 0, #ORDER do
+				for _, j in { i - d, i + d } do
+					if not to and ORDER[j] and byRarity[ORDER[j]] then to = ORDER[j] end
+				end
+			end
+			if to then moved[to] = (moved[to] or 0) + chance end
+		end
+		pyramid = moved
+	end
+	local list, total = {}, 0
+	for rarity, chance in pyramid do
+		for _, e in byRarity[rarity] or {} do
+			local p = chance * e[2] / sums[rarity]
+			table.insert(list, { e[1], p })
+			total += p
 		end
 	end
 	for _, e in list do e[2] = e[2] / total * 100 end
